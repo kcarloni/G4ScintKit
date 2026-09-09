@@ -181,6 +181,8 @@ void ManifestFile::Write(const GeometryManifest& m, const G4String& path)
 			// unconditional for backward compatibility with existing files.
 			if (!std::isnan(fb.start_reflectivity))
 				f << " start_refl=" << numStr(fb.start_reflectivity);
+			if (!std::isnan(fb.glue_thickness))
+				f << " glue_thickness=" << numStr(fb.glue_thickness);
 			f << " end_refl=" << numStr(fb.end_reflectivity)
 			  << " loop_id=" << fb.loop_id
 			  << "\n";
@@ -300,6 +302,7 @@ GeometryManifest ManifestFile::Read(const G4String& path)
 			fb.glued            = boolOf(kv, "glued");
 			fb.glue_file        = optStr(kv, "glue_file");
 			fb.glue_profile     = optStr(kv, "glue_profile");
+			fb.glue_thickness   = optNum(kv, "glue_thickness");
 			fb.start_reflectivity = optNum(kv, "start_refl");
 			fb.end_reflectivity = numOf(kv, "end_refl");
 			fb.loop_id          = (G4int) numOf(kv, "loop_id");

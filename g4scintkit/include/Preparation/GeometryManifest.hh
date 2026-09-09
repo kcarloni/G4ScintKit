@@ -75,6 +75,7 @@ struct FiberEntry
 	G4bool         glued;           ///< SetFibreGlued() is to be called
 	G4String       glue_file;       ///< glue property file
 	G4String       glue_profile;    ///< embedment profile ("round" / "quadratic")
+	G4double       glue_thickness;  ///< embedment thickness, overrides the glue file's d_layer (NaN = use the file)
 	G4double       start_reflectivity;///< SetFibreStartPointReflectivity (NaN = not called)
 	G4double       end_reflectivity;///< SetFibreEndPointReflectivity (NaN = not called)
 
@@ -82,7 +83,8 @@ struct FiberEntry
 
 	FiberEntry()
 	: kind("straight"), bend_angle(0.), bend_axis(G4ThreeVector(0, 0, 0)),
-	  glued(false), start_reflectivity(NAN), end_reflectivity(NAN), loop_id(-1)
+	  glued(false), glue_thickness(NAN), start_reflectivity(NAN),
+	  end_reflectivity(NAN), loop_id(-1)
 	{}
 };
 

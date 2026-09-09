@@ -160,6 +160,10 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 			if (f.glued)
 				FConstructor->SetFibreGlued(
 					ManifestFile::ResolveMaterialPath(f.glue_file), f.glue_profile);
+			// The embedment thickness belongs to the assembly, not to the cement
+			// material, so the manifest may override the glue file's d_layer.
+			if (f.glued && !std::isnan(f.glue_thickness))
+				FConstructor->SetEmbedmentThickness(f.glue_thickness);
 			if (!f.reference.empty())
 				FConstructor->SetFibreReferenceVolume(lookupVolume(physicalOf, f.reference));
 			if (!std::isnan(f.start_reflectivity))
