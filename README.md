@@ -82,7 +82,9 @@ Do not repoint either submodule at its upstream; see
   `-DWITH_GEANT4_UIVIS=OFF` — you will lose visualization capability (`run_visu.sh`) but batch runs are
   unaffected.
 - **CMake** ≥ 3.5.
-- **Boost** — the `regex` and `program_options` components.
+- **Boost** ≥ 1.50 — the `regex`, `program_options`, `date_time` and
+  `filesystem` components. The application itself only needs `regex`, but
+  g4sipm requires all four, so install the lot.
 - **HDF5** with C++ bindings.
 - **zlib**.
 - **doxygen**, but only if you build the default `all` target.
@@ -428,7 +430,8 @@ Grouped by where things go wrong. Symptoms are quoted as they appear.
 - **CMake cannot satisfy `find_package(Geant4 REQUIRED ui_all vis_all)`** —
   your Geant4 was built without UI/visualisation drivers. Configure with
   `-DWITH_GEANT4_UIVIS=OFF`; batch runs are unaffected, but you lose
-  `run_visu.sh`.
+  `run_visu.sh`. g4sipm asks for the same drivers and takes the switch through
+  its own variable, `G4SIPM_UIVIS=OFF`.
 - **Link or runtime errors after switching Geant4 versions** — you are almost
   certainly carrying a stale `libg4sipm` built against the old Geant4. See
   [Rebuilding from scratch](#rebuilding-from-scratch).

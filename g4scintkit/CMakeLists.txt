@@ -65,7 +65,20 @@ if(DEFINED G4SIPM_DIR)
     find_library(LIBS_G4SIPM NAMES g4sipm HINTS "${G4SIPM_DIR}/build/g4sipm")
     include_directories("${G4SIPM_DIR}/g4sipm/include")
     add_compile_definitions(USE_G4SIPM)
-    message(STATUS "Found G4SiPM library: ${LIBS_G4SIPM}")
+    # Report the miss as a miss. find_library leaves LIBS_G4SIPM set to
+    # "LIBS_G4SIPM-NOTFOUND" when it fails, so printing it unconditionally used
+    # to announce "Found G4SiPM library: LIBS_G4SIPM-NOTFOUND" -- and, because
+    # this is only a status message, the configure step went on to succeed and
+    # the build failed much later at link time with undefined symbols.
+    if(LIBS_G4SIPM)
+        message(STATUS "Found G4SiPM library: ${LIBS_G4SIPM}")
+    else()
+        message(FATAL_ERROR
+            "G4SiPM library not found under ${G4SIPM_DIR}/build/g4sipm.\n"
+            "  g4sipm has not been built, or its build failed. Build it with\n"
+            "  bash_scripts/1_setup.sh (which builds g4sipm first), or directly\n"
+            "  with g4sipm/1_setup.sh, and read that output for the real error.")
+    endif()
 endif()
 
 ########## Add libraries of the current project ##########
