@@ -74,8 +74,13 @@ Do not repoint either submodule at its upstream; see
 
 ### For the C++ build
 
-- **Geant4**, built and installed somewhere on disk. Developed against 10.6;
-  newer versions should work, as `find_package(Geant4)` is unpinned.
+- **Geant4**, built and installed somewhere on disk. Currently requires the
+  **10.x** series — developed against 10.6. Geant4 11.x is *not* yet supported:
+  11.0 removed the `G4OpticalPhysics` configuration API and the
+  `G4MaterialPropertiesTable` accessors that GODDeSS and G4SiPM rely on, so the
+  build fails to compile. Porting to 11.4 is in progress on the `geant4-11`
+  branch. `find_package(Geant4)` itself is unpinned, so configuring against
+  11.x succeeds and only the compile fails.
   Note that the build asks for every UI and visualisation driver by default
   (`find_package(Geant4 REQUIRED ui_all vis_all)`), so your Geant4 must have
   been built with them. If it was not, configure with
@@ -114,7 +119,7 @@ cd G4ScintKit
 # 2. Point at your Geant4 install — either:
 #    (a) export it in your shell (recommended)
 export GEANT4_INSTALL_DIR=/path/to/your/geant4-install
-#    (b) or copy the example and edit the one line at the top:
+#    (b) or copy the example and edit the two lines at the top:
 cp bash_scripts/setup_paths.sh.example bash_scripts/setup_paths.sh
 #       (the live setup_paths.sh is gitignored, so it is yours to keep)
 
@@ -144,15 +149,61 @@ Afterwards you should have `build/g4scintkit/g4scint` as an executable.
 - If step 4 prints a scintillation-photon count, the whole chain works and you can
 go to [C++ only execution](#c-only-execution).
 
-### Rebuilding from scratch
+### Switching Geant4 versions
 
-`1_setup.sh` decides whether to rebuild g4sipm by checking only whether
-`libg4sipm` already *exists* — not what it was built against. So after
-switching Geant4 versions you must clear both build trees, or you will keep a
-stale g4sipm linked against the old Geant4:
+Build trees are scoped by Geant4 version — `build/g4-<version>/` and
+`g4sipm/build/g4-<version>/` — so several versions coexist and switching
+between them does not invalidate the other's build. If your installs follow
+the layout `$GEANT4_ROOT/<version>/`, select one per command:
 
 ```bash
-rm -rf build g4sipm/build     # or: bash_scripts/3_wipe_build.sh
+GEANT4_VERSION=11.4.0 bash_scripts/1_setup.sh
+GEANT4_VERSION=11.4.0 bash_scripts/2_compile.sh
+```
+
+Set `GEANT4_ROOT` (and the default `GEANT4_VERSION`) in your `setup_paths.sh`.
+For an install that does not follow that layout, set `GEANT4_INSTALL_DIR` to
+the prefix directly — it takes precedence.
+
+Switching no longer requires a wipe. Earlier versions of `1_setup.sh` decided
+whether to rebuild g4sipm by checking only whether `libg4sipm` *existed*, not
+what it was built against, so a stale library linked against the old Geant4
+would be silently reused; the version-scoped paths make that impossible.
+
+### Comparing physics between Geant4 versions
+
+`bash_scripts/4_baseline.sh` runs a fixed set of reference geometries at a
+fixed seed and writes `summary.json` with per-event photon yields, absorption
+locations and the primary's energy deposit. Run it under two Geant4 versions
+and diff the summaries to see whether — and where — the physics moved.
+
+```bash
+bash_scripts/4_baseline.sh            # ~13 min, writes output/baseline_g4-<version>/
+bash_scripts/4_baseline.sh --quick    # 10x fewer events, for a smoke test
+```
+
+Reference numbers for Geant4 10.6.0 are committed at
+`test_data/baselines/g4-10.6.0.json`.
+
+Everything that affects the numbers is pinned inside the script, because a
+baseline is only meaningful if the comparison run uses identical settings.
+Note in particular that `multi_bar.manifest` has a 1 mm gap on the `x=0` axis:
+the script offsets the beam onto the centre of bar 3, and injecting at the
+default `x=0` instead passes straight through and records nothing at all.
+
+The no-tracking runs are not redundant with the tracking ones — they are ~70x
+faster and exercise geometry and energy deposition only, so if a discrepancy
+appears in the tracking runs alone it is in optical transport rather than in
+the geometry or the primary interaction.
+
+### Rebuilding from scratch
+
+Only needed for a genuinely corrupt CMake cache, or to reclaim space:
+
+```bash
+bash_scripts/3_wipe_build.sh --list     # show what exists
+bash_scripts/3_wipe_build.sh 10.6.0     # wipe just that version
+bash_scripts/3_wipe_build.sh            # wipe everything
 bash_scripts/1_setup.sh
 bash_scripts/2_compile.sh
 ```
