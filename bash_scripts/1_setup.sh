@@ -17,9 +17,12 @@ source "$PATHS" || { echo "1_setup: environment setup failed; see above." >&2; e
 # static (g4sipm follows Geant4_shared_FOUND, so a static Geant4 yields a
 # static libg4sipm -- checking only for the shared name would rebuild it on
 # every run).
+# The library is looked for in the version-scoped build dir, so a libg4sipm
+# built against a different Geant4 no longer counts as "already built" -- the
+# old check looked in a single shared path and happily reused a stale library.
 _have_g4sipm=
 for _ext in dylib so a; do
-    [ -f "$G4SIPM/build/g4sipm/libg4sipm.$_ext" ] && _have_g4sipm=1
+    [ -f "$G4SIPM_BUILDDIR/g4sipm/libg4sipm.$_ext" ] && _have_g4sipm=1
 done
 if [ -z "$_have_g4sipm" ]; then
     # A failed g4sipm build is fatal: configuring the main project anyway just
@@ -32,8 +35,8 @@ if [ -z "$_have_g4sipm" ]; then
 fi
 unset _have_g4sipm _ext
 
-mkdir -p "$G4SCINTKIT/build" && cd "$G4SCINTKIT/build" || {
-    echo "1_setup: could not create or enter $G4SCINTKIT/build" >&2; exit 1; }
+mkdir -p "$BUILDROOT" && cd "$BUILDROOT" || {
+    echo "1_setup: could not create or enter $BUILDROOT" >&2; exit 1; }
 if [ -f CMakeCache.txt ]; then rm CMakeCache.txt; fi
 
 # Geant4 / Boost are discovered by find_package via standard CMake search.
@@ -42,4 +45,7 @@ if [ -f CMakeCache.txt ]; then rm CMakeCache.txt; fi
 cmake \
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DG4SIPM_DIR="$G4SIPM" \
+    -DG4SIPM_LIB_DIR="$G4SIPM_BUILDDIR/g4sipm" \
     "$G4SCINTKIT"
+
+echo "1_setup: configured against Geant4 $G4TAG in $BUILDROOT"

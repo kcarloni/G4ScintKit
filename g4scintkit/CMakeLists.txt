@@ -62,7 +62,14 @@ set(LIBS_HDF5 ${HDF5_CXX_LIBRARIES} ${HDF5_LIBRARIES})
 
 #------ G4SiPM ------#
 if(DEFINED G4SIPM_DIR)
-    find_library(LIBS_G4SIPM NAMES g4sipm HINTS "${G4SIPM_DIR}/build/g4sipm")
+    # G4SIPM_LIB_DIR is supplied by bash_scripts/1_setup.sh and points at the
+    # version-scoped g4sipm build (g4sipm/build/g4-<version>/g4sipm), so a
+    # library built against a different Geant4 is never picked up. Fall back to
+    # the old unscoped path for a hand-run cmake against an existing tree.
+    if(NOT DEFINED G4SIPM_LIB_DIR)
+        set(G4SIPM_LIB_DIR "${G4SIPM_DIR}/build/g4sipm")
+    endif()
+    find_library(LIBS_G4SIPM NAMES g4sipm HINTS "${G4SIPM_LIB_DIR}")
     include_directories("${G4SIPM_DIR}/g4sipm/include")
     add_compile_definitions(USE_G4SIPM)
     # Report the miss as a miss. find_library leaves LIBS_G4SIPM set to
@@ -74,7 +81,7 @@ if(DEFINED G4SIPM_DIR)
         message(STATUS "Found G4SiPM library: ${LIBS_G4SIPM}")
     else()
         message(FATAL_ERROR
-            "G4SiPM library not found under ${G4SIPM_DIR}/build/g4sipm.\n"
+            "G4SiPM library not found under ${G4SIPM_LIB_DIR}.\n"
             "  g4sipm has not been built, or its build failed. Build it with\n"
             "  bash_scripts/1_setup.sh (which builds g4sipm first), or directly\n"
             "  with g4sipm/1_setup.sh, and read that output for the real error.")

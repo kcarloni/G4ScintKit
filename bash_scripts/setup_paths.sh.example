@@ -7,12 +7,23 @@
 # example file is enough.
 
 # ============================================================================
-# EDIT THIS LINE: point at your Geant4 install (the directory containing
-# bin/geant4.sh). Alternatively, export GEANT4_INSTALL_DIR in your shell
-# before sourcing this file and leave the fallback as-is.
+# EDIT THESE LINES: where your Geant4 installs live, and which one to use.
+#
+# The layout assumed is  $GEANT4_ROOT/<version>/bin/geant4.sh,  so several
+# versions can sit side by side and you pick one per command:
+#
+#     GEANT4_VERSION=11.4.0 bash_scripts/1_setup.sh
+#
+# Each version gets its own build tree (see BUILDDIR below), so switching
+# does not invalidate the other version's build.
+#
+# If your install does not follow that layout, set GEANT4_INSTALL_DIR to the
+# prefix directly -- it takes precedence over GEANT4_ROOT/GEANT4_VERSION.
 # ============================================================================
-: "${GEANT4_INSTALL_DIR:=/path/to/your/geant4-install}"
-export GEANT4_INSTALL_DIR
+: "${GEANT4_ROOT:=/path/to/your/geant4-installs}"
+: "${GEANT4_VERSION:=10.6.0}"
+: "${GEANT4_INSTALL_DIR:=$GEANT4_ROOT/$GEANT4_VERSION}"
+export GEANT4_ROOT GEANT4_VERSION GEANT4_INSTALL_DIR
 
 # Optional: pin Boost if CMake's find_package(Boost) can't locate it on its
 # own (e.g. a non-default Homebrew prefix on macOS). On Linux you can usually
@@ -52,7 +63,8 @@ export G4SCINTKIT
 export GODDESS="$G4SCINTKIT/goddess-package"
 export G4SIPM="$G4SCINTKIT/g4sipm"
 export SIMDIR="$G4SCINTKIT/g4scintkit"
-export BUILDDIR="$G4SCINTKIT/build/g4scintkit"
+# BUILDDIR is set further down: it is version-scoped, so it needs the Geant4
+# version, which is only known once GEANT4_INSTALL_DIR has been validated.
 
 if [[ ! -d "$GEANT4_INSTALL_DIR" ]]; then
     echo "setup_paths: GEANT4_INSTALL_DIR=$GEANT4_INSTALL_DIR does not exist." >&2
@@ -79,6 +91,14 @@ unset _ORIG_DIR
 # Located with `find` rather than a lib*/ glob: an unmatched glob expands to
 # itself in bash but is a fatal "no matches found" in zsh, which would abort
 # this file the moment one of the two layouts is absent.
+# A Geant4_DIR left over from a *different* version in the same shell is worse
+# than none at all: every other variable would say 11.4 while cmake silently
+# configured against 10.6. So only keep a pre-set value if it actually lives
+# under the install we just selected; otherwise recompute it.
+case "${Geant4_DIR:-}" in
+    "$GEANT4_INSTALL_DIR"/*) ;;
+    *) Geant4_DIR="" ;;
+esac
 if [[ -z "${Geant4_DIR:-}" ]]; then
     _g4sk_cfg="$(find "$GEANT4_INSTALL_DIR" -maxdepth 4 -name Geant4Config.cmake -print 2>/dev/null | head -1)"
     [ -n "$_g4sk_cfg" ] && Geant4_DIR="$(dirname "$_g4sk_cfg")"
@@ -90,3 +110,17 @@ if [[ -z "${Geant4_DIR:-}" ]]; then
     return 1 2>/dev/null || exit 1
 fi
 export Geant4_DIR
+
+# Version-scoped build trees, so two Geant4 versions can coexist: switching
+# GEANT4_VERSION selects a different tree rather than invalidating the current
+# one. This also removes the need to wipe builds by hand when changing version.
+#
+# The tag comes from geant4-config rather than from GEANT4_VERSION so that an
+# explicit GEANT4_INSTALL_DIR (which bypasses GEANT4_VERSION) still lands in a
+# tree named for the Geant4 it actually points at.
+G4TAG="$("$GEANT4_INSTALL_DIR/bin/geant4-config" --version 2>/dev/null)"
+: "${G4TAG:=$GEANT4_VERSION}"
+export G4TAG
+export BUILDROOT="$G4SCINTKIT/build/g4-$G4TAG"
+export BUILDDIR="$BUILDROOT/g4scintkit"
+export G4SIPM_BUILDDIR="$G4SIPM/build/g4-$G4TAG"
