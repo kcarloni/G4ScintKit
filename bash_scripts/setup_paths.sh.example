@@ -21,7 +21,7 @@
 # prefix directly -- it takes precedence over GEANT4_ROOT/GEANT4_VERSION.
 # ============================================================================
 : "${GEANT4_ROOT:=/path/to/your/geant4-installs}"
-: "${GEANT4_VERSION:=10.6.0}"
+: "${GEANT4_VERSION:=11.4.0}"
 : "${GEANT4_INSTALL_DIR:=$GEANT4_ROOT/$GEANT4_VERSION}"
 export GEANT4_ROOT GEANT4_VERSION GEANT4_INSTALL_DIR
 

@@ -74,13 +74,11 @@ Do not repoint either submodule at its upstream; see
 
 ### For the C++ build
 
-- **Geant4**, built and installed somewhere on disk. Currently requires the
-  **10.x** series — developed against 10.6. Geant4 11.x is *not* yet supported:
-  11.0 removed the `G4OpticalPhysics` configuration API and the
-  `G4MaterialPropertiesTable` accessors that GODDeSS and G4SiPM rely on, so the
-  build fails to compile. Porting to 11.4 is in progress on the `geant4-11`
-  branch. `find_package(Geant4)` itself is unpinned, so configuring against
-  11.x succeeds and only the compile fails.
+- **Geant4 11.0 or newer**, built and installed somewhere on disk. Developed
+  against 11.4. Geant4 10.x is **not** supported — 11.0 removed the
+  `G4OpticalPhysics` configuration API and the `G4MaterialPropertiesTable`
+  accessors this code uses. For Geant4 10.6, use the `geant4-10.6-final` tag
+  (see [Using Geant4 10.6](#using-geant4-106)).
   Note that the build asks for every UI and visualisation driver by default
   (`find_package(Geant4 REQUIRED ui_all vis_all)`), so your Geant4 must have
   been built with them. If it was not, configure with
@@ -169,6 +167,20 @@ Switching no longer requires a wipe. Earlier versions of `1_setup.sh` decided
 whether to rebuild g4sipm by checking only whether `libg4sipm` *existed*, not
 what it was built against, so a stale library linked against the old Geant4
 would be silently reused; the version-scoped paths make that impossible.
+
+### Using Geant4 10.6
+
+The `geant4-10.6-final` tag is the last state that builds against Geant4 10.x.
+Cloning it also restores the matching submodule pins:
+
+```bash
+git clone --recurse-submodules --branch geant4-10.6-final \
+    https://github.com/kcarloni/G4ScintKit.git
+```
+
+Most of the codebase does not depend on the Geant4 version, so fixes made since
+can usually be cherry-picked onto a branch from that tag. Only the
+optical-physics configuration genuinely differs between 10.x and 11.x.
 
 ### Comparing physics between Geant4 versions
 
