@@ -116,8 +116,10 @@ int main(int argc, char** argv)
 
 	if(OutDir == "" && getenv("BUILDDIR")) OutDir = getenv("BUILDDIR");
 
+	// Compare the character directly: G4String is a std::string alias as of
+	// Geant4 11.0 and no longer has a single-char constructor to cast to.
 	std::string::reverse_iterator dirIter = OutDir.rbegin();
-	if ((G4String) *dirIter != "/") OutDir += "/";
+	if (*dirIter != '/') OutDir += "/";
 
 	// get current directory:
 	// 	G4String pwd = getenv("PWD");

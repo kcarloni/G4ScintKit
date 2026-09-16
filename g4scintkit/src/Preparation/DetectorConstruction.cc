@@ -81,7 +81,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
 		//---------- experimental hall (world volume) ----------//
 		G4LogicalVolume * world_logical = new G4LogicalVolume(world_solid, Material_Vacuum, "world_logical", 0, 0, 0);
-		world_logical->SetVisAttributes(G4VisAttributes::Invisible);
+		world_logical->SetVisAttributes(G4VisAttributes::GetInvisible());
 
 		
 		//   ######  physical volumes (placement):  ######   //
