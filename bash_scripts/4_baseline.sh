@@ -46,7 +46,15 @@ mkdir -p "$OUTDIR" || exit 1
     echo "date:          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "geant4:        $G4TAG"
     echo "geant4_prefix: $GEANT4_INSTALL_DIR"
-    echo "parent_HEAD:   $(git -C "$G4SCINTKIT" rev-parse HEAD 2>/dev/null)"
+    # Flag a dirty tree explicitly. A commit hash alone is actively misleading
+    # here: the numbers come from the built binary, which may contain
+    # uncommitted work that the hash does not describe.
+    if git -C "$G4SCINTKIT" diff --quiet HEAD 2>/dev/null; then
+        echo "parent_HEAD:   $(git -C "$G4SCINTKIT" rev-parse HEAD 2>/dev/null)"
+    else
+        echo "parent_HEAD:   $(git -C "$G4SCINTKIT" rev-parse HEAD 2>/dev/null)  *** WORKING TREE DIRTY ***"
+    fi
+    echo "binary_mtime:  $(date -u -r "$BUILDDIR/g4scint" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
     echo "submodules:"
     git -C "$G4SCINTKIT" submodule status 2>/dev/null | sed 's/^/  /'
     echo "compiler:      $(c++ --version 2>/dev/null | head -1)"
