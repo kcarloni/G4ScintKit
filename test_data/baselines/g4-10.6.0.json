@@ -1,0 +1,157 @@
+{
+  "geant4": "10.6.0",
+  "runs": {
+    "multi_bar_fast": {
+      "absorbed_fibre": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      },
+      "absorbed_sipm": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      },
+      "cerenkov": {
+        "mean": 1474.558,
+        "n": 500,
+        "stdev": 314.3213,
+        "total": 737279.0
+      },
+      "edep_primary": {
+        "mean": 1.7006,
+        "n": 500,
+        "stdev": 0.1913,
+        "total": 850.3185
+      },
+      "scintillation": {
+        "mean": 20839.832,
+        "n": 500,
+        "stdev": 6208.7164,
+        "total": 10419916.0
+      },
+      "wls": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      }
+    },
+    "multi_bar_photons": {
+      "absorbed_fibre": {
+        "mean": 4350.75,
+        "n": 100,
+        "stdev": 978.2703,
+        "total": 435075.0
+      },
+      "absorbed_sipm": {
+        "mean": 235.7,
+        "n": 100,
+        "stdev": 54.2232,
+        "total": 23570.0
+      },
+      "cerenkov": {
+        "mean": 1459.21,
+        "n": 100,
+        "stdev": 197.0111,
+        "total": 145921.0
+      },
+      "edep_primary": {
+        "mean": 1.6819,
+        "n": 100,
+        "stdev": 0.1709,
+        "total": 168.1918
+      },
+      "scintillation": {
+        "mean": 20415.81,
+        "n": 100,
+        "stdev": 4566.1317,
+        "total": 2041581.0
+      },
+      "wls": {
+        "mean": 4350.75,
+        "n": 100,
+        "stdev": 978.2703,
+        "total": 435075.0
+      }
+    },
+    "single_bar_fast": {
+      "absorbed_fibre": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      },
+      "absorbed_sipm": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      },
+      "cerenkov": {
+        "mean": 1444.894,
+        "n": 500,
+        "stdev": 221.5348,
+        "total": 722447.0
+      },
+      "edep_primary": {
+        "mean": 1.7054,
+        "n": 500,
+        "stdev": 0.1855,
+        "total": 852.7145
+      },
+      "scintillation": {
+        "mean": 20362.622,
+        "n": 500,
+        "stdev": 4578.9908,
+        "total": 10181311.0
+      },
+      "wls": {
+        "mean": 0.0,
+        "n": 500,
+        "stdev": 0.0,
+        "total": 0.0
+      }
+    },
+    "single_bar_photons": {
+      "absorbed_fibre": {
+        "mean": 4361.735,
+        "n": 200,
+        "stdev": 960.2822,
+        "total": 872347.0
+      },
+      "absorbed_sipm": {
+        "mean": 251.845,
+        "n": 200,
+        "stdev": 57.9968,
+        "total": 50369.0
+      },
+      "cerenkov": {
+        "mean": 1456.02,
+        "n": 200,
+        "stdev": 229.385,
+        "total": 291204.0
+      },
+      "edep_primary": {
+        "mean": 1.6912,
+        "n": 200,
+        "stdev": 0.2,
+        "total": 338.2468
+      },
+      "scintillation": {
+        "mean": 20463.75,
+        "n": 200,
+        "stdev": 4497.5033,
+        "total": 4092750.0
+      },
+      "wls": {
+        "mean": 4361.735,
+        "n": 200,
+        "stdev": 960.2822,
+        "total": 872347.0
+      }
+    }
+  }
+}
