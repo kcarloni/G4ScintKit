@@ -14,6 +14,11 @@
 #   4_baseline.sh                 write to output/baseline_g4-<version>/
 #   4_baseline.sh --outdir DIR    write somewhere else
 #   4_baseline.sh --quick         10x fewer events, for a smoke test
+#   4_baseline.sh --scale N       N times more events, for a tighter bound
+#
+# On statistics: the per-event spread on SiPM photons is ~23%, so the default
+# 200 events resolve a shift in the mean to ~1.6%, and comparing two runs to
+# ~2.3%. Scaling up by N tightens that as sqrt(N) -- --scale 5 reaches ~1%.
 #
 # Writes <outdir>/summary.json, which is what you actually diff between
 # versions; the per-run logs and HDF5 output are kept alongside it.
@@ -31,6 +36,8 @@ while [[ $# -gt 0 ]]; do
         --outdir) OUTDIR="$2"; shift 2 ;;
         --outdir=*) OUTDIR="${1#*=}"; shift ;;
         --quick)  SCALE=10; shift ;;
+        --scale)  SCALE="$(python3 -c "print(1.0/float('$2'))")"; shift 2 ;;
+        --scale=*) SCALE="$(python3 -c "print(1.0/float('${1#*=}'))")"; shift ;;
         -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) echo "4_baseline: unknown option '$1'" >&2; exit 1 ;;
     esac
@@ -76,7 +83,7 @@ RUNS=(
 _status=0
 for _spec in "${RUNS[@]}"; do
     IFS='|' read -r _name _manifest _nev _track _pos <<< "$_spec"
-    _nev=$(( _nev / SCALE )); (( _nev < 1 )) && _nev=1
+    _nev="$(python3 -c "print(max(1, round($_nev / $SCALE)))")"
     echo "=== $_name: $_nev events, trackphotons=$_track, injpos='$_pos'"
     rm -rf "${OUTDIR:?}/$_name"
     bash "$SIMDIR/run.sh" \
