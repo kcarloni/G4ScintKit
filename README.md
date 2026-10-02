@@ -276,6 +276,8 @@ long option accepts either `--flag value` or `--flag=value`:
 |---|---|
 | `single_bar.manifest` | One 49.5 × 9.5 × 1875 mm scintillator bar with TiO2 wrapping, read out by two WLS fibres that route around to a shared SiPM at the front. 1 scint, 10 fibre segments, 1 SiPM. |
 | `multi_bar.manifest` | Four such bars side by side, each with two fibres, looping at the back and meeting at one bundled SiPM at the front. 4 scint, 60 fibre segments, 1 SiPM. Note: this geometry has a 1mm gap at the central x=0 axis , so to test it you should offset the injection beam in `x`, see below.  |
+| `ring_4sipm.manifest` | An EJ-200 ring (radii 100 and 200 mm, 10 mm thick) in the x–z plane, Tyvek-wrapped, with four SiPMs reading it directly from flats on its rim. The default beam passes through the hole; use `--injpos "150 200 0 mm"`. |
+| `block_short_end.manifest` | A 100 × 10 × 200 mm EJ-200 block, Tyvek-wrapped, with one SiPM reading it directly from the centre of its +z face. |
 
 The bundled geometries record their material paths *relative* to the GODDeSS package root, so
 they run on any checkout without editing.
@@ -300,8 +302,8 @@ A muon crossing one bar reports `primaryParticle_PathLength/mm: 9.5` — the bar
 thickness — and some tens of thousands of scintillation photons. A path length
 of `nan` means the beam missed the scintillator entirely.
 
-Both files are generated from the `B3Spec` / `B4Spec` designs in
-`G4ScintKit.jl/examples/designs/`. Regenerate them with
+These files are generated from the designs in `G4ScintKit.jl/examples/designs/`
+(see the [README there](G4ScintKit.jl/examples/designs/README.md)). Regenerate them with
 `julia --project=G4ScintKit.jl g4scintkit/examples/generate_examples.jl` if needed.
 ### Writing your own geometry
 
@@ -350,9 +352,9 @@ using Pkg; Pkg.activate("G4ScintKit.jl")
 using AstroParticleUnits
 using G4ScintKit
 
-# B3: one bar, two fibres meeting at a shared SiPM
-include("G4ScintKit.jl/examples/designs/B3.jl")
-spec = B3Spec()
+# one bar, two fibres meeting at a shared SiPM
+include("G4ScintKit.jl/examples/designs/21_single_bar.jl")
+spec = SingleBarSpec()
 
 manifest = build_manifest(spec)     # the same text file the C++ side reads
 check_geometry(manifest)            # throws on fibre clashes / scint overlaps
@@ -363,7 +365,7 @@ run_visu(spec)
 
 # (b) Batch run, writing HDF5 + log.txt + run_info.txt under outdir
 outdir = run_simulation(spec;
-    outdir      = "output/B3_test",
+    outdir      = "output/single_bar_test",
     nevents     = 10,
     injparticle = "mu-",
     injenergy   = 3u"GeV",
@@ -388,8 +390,8 @@ which materials to use. It subtypes `DetectorSpec`, and each design pairs its
 struct with a `build_manifest` method that turns those parameters into actual
 placements. The spec is the design's dial panel; `build_manifest` is the design.
 
-`B3Spec` and `B4Spec` (in `G4ScintKit.jl/examples/designs/`) both expose the
-same knobs:
+`SingleBarSpec` and `MultiBarSpec` (in `G4ScintKit.jl/examples/designs/`) both
+expose the same knobs:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -398,7 +400,7 @@ same knobs:
 | `scint_length` | `1.875u"m"` | bar length |
 | `aluminum_thickness` | `0.0u"mm"` | aluminium casing; `0` disables it |
 | `lead_thickness` | `0.0u"mm"` | lead sheet; `0` disables it |
-| `scint_material` | `"fermilab"` | `fermilab`, `bc404`, `bc408`, `bc452-2pb`, `bc452-5pb`, `bc452-10pb` |
+| `scint_material` | `"fermilab"` | `fermilab`, `bc404`, `bc408`, `bc452-2pb`, `bc452-5pb`, `bc452-10pb`, `ej200` |
 | `wrap_material` | `"tio2"` | `tio2`, `teflon`, `alu`, `bc620`, `tyvek` |
 | `wls_material` | `"y11-300-r1"` | Kuraray `y11-*` and Saint-Gobain `bcf*` fibres, plus `eo534b` |
 | `cement_material` | `"air1mm"` | `bc600`, `air`, `air1mm` |
@@ -407,7 +409,7 @@ So a variation on an existing design can be achieved with just keyword arguments
 
 ```julia
 # a thicker bar, wrapped in Teflon instead of TiO2, with the lead sheet on
-spec = B3Spec(;
+spec = SingleBarSpec(;
     scint_thickness = 2u"cm",
     wrap_material   = "teflon",
     lead_thickness  = 5u"mm",
@@ -418,15 +420,30 @@ manifest = check_geometry(build_manifest(spec))
 Lengths are unitful, so `2u"cm"` and `20u"mm"` are interchangeable and you
 cannot silently mix up millimetres and centimetres.
 
+Two more bundled designs have no fibres; their SiPMs read the scintillator
+directly. Both default to EJ-200 (`ej200`) wrapped in Tyvek, a 6 mm SiPM
+(`sipm_edge`) and a 0.25 mm coupling (`coupling_width`):
+
+| Design | Knobs (defaults) |
+|---|---|
+| `RingSpec` (`12_ring.jl`) | ring tile in the x–z plane: `rmin = 10cm`, `rmax = 20cm`, `thickness = 1cm`; `n_sipm = 4` (or `1`) SiPMs on flats `flat_width = 8mm` wide, 90° apart |
+| `BlockSpec` (`11_block.jl`) | block `length = 20cm` (z) × `width = 10cm` (x) × `thickness = 1cm` (y); one SiPM on the `sipm_end = :short` (+z) or `:long` (+x) face |
+
+The ring sits at y = 0 with its axis along y, so the default beam at x = 0
+goes through its hole: aim at the ring with `injpos = (150u"mm", 200u"mm", 0u"mm")`.
+
 ### Defining a new design
 
-The two bundled designs are meant to be starting points — copy the one closest
-to what you want into your own file and edit it. `B3.jl` is the simpler
-(one bar, two fibres, a shared SiPM); `B4.jl` is the more instructive (four
-bars, looped routing at the back, a bundled SiPM at the front).
+The bundled designs are meant to be starting points — copy the one closest
+to what you want into your own file and edit it. `21_single_bar.jl` is the
+simpler fibre design (one bar, two fibres, a shared SiPM); `22_multi_bar.jl` is
+the more instructive (four bars, looped routing at the back, a bundled SiPM at
+the front). `11_block.jl` and `12_ring.jl` show a SiPM reading a scintillator
+directly; `12_ring.jl` also shows a ring tile,
+`add_scint!(b; name, shape = :ring, rmin = …, rmax = …, thickness = …)`.
 
 Note that anything *not* in the table above lives inside `build_manifest`
-rather than the spec. B4's bar count, for instance, is a local 
+rather than the spec. The multi-bar design's bar count, for instance, is a local 
 `num_bars = 4` — so going from four bars to six means editing the design file. This is the line between "a variation on this design"
 and "a new design".
 
@@ -461,14 +478,16 @@ group, attaches `Unitful` units, and concatenates rows.
 
 ```julia
 julia> out = load( outdir; )
-SimulationOutput with 4 groups:
+SimulationOutput with 5 groups:
   input                 10 rows × 11 cols
   particle_hits         10 rows ×  6 cols
   optical_photons       10 rows × 11 cols
   sipm_hits             10 rows ×  6 cols
+  sipm_counts           10 rows ×  4 cols
 ```
 
-
+`sipm_counts` has one row per event per SiPM (zeros included): `event_id`,
+`sipm_name`, `n_absorbed` (photons absorbed by that SiPM) and `run_id`.
 
 ## Troubleshooting
 

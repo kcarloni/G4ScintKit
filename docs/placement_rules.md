@@ -32,7 +32,8 @@ chain — coordinates are "world coordinates" only when the parent resolves to
   than silently producing wrong geometry).
 - The canonical per-tile order is **scintillator → its fibres → its wrapping**,
   because the wrapping cuts holes where fibres penetrate it and GODDESS wrapping
-  cuts are construction-order dependent.
+  cuts are construction-order dependent. A SiPM that reads the scintillator
+  directly goes before the wrapping too: **scintillator → SiPM → wrapping**.
 
 **Names.** `SCINT`, `FIBER`, and `SIPM` each carry a unique, non-empty `name`.
 Duplicates and empties are rejected at `add` time. `WRAP` has no name of its own
@@ -62,12 +63,31 @@ The active detector tile. **Builder:** `add_scint!`.
 |---|---|
 | `name` | unique, non-empty |
 | `g4name` | optional; `""` means "do not call `SetScintillatorName`" |
-| `dims` | full `(x, y, z)` size in mm |
+| `shape` | `:box` (default) or `:ring`; the shape's own keywords follow (see below) |
+| `dims` | full `(x, y, z)` size in mm, for a box tile |
 | `pos` | translation **in the `mother`'s frame** (default `(0,0,0)`) |
 | `rot` | row-major 3×3 rotation matrix, **in the `mother`'s frame** |
 | `mother` | `"world"` or the name of an **earlier** scintillator |
 | `material` | `:scint` key or a literal `.properties` path |
 | `sensitive` | `true` registers it as an active sensitive detector |
+
+**Ring tiles.** Pass `shape = :ring` with the ring's keywords. The ring is an
+annulus about the tile's **local z axis**:
+
+```julia
+add_scint!(b; name = "ring", shape = :ring,
+    rmin = 10u"cm", rmax = 20u"cm", thickness = 1u"cm",
+    flats = 4, flat_width = 8u"mm",
+    rot = (1, 0, 0,  0, 0, 1,  0, -1, 0))      # axis along world y
+```
+
+`thickness` is the full thickness. `flats` places flats cut into the outer rim,
+each `flat_width` wide: either a list of angles (radian, about local z from
+local +x), or a count `N` for `N` flats evenly spaced from 0 (`flats = 4` is
+`[0, π/2, π, 3π/2]`). The manifest's `dims` is the ring's bounding box
+`(2rmax, 2rmax, thickness)`. Use `rot` to orient the ring. A misspelled or
+misplaced keyword (e.g. `dims` on a ring) is an error that lists the valid
+ones. See `examples/designs/12_ring.jl` and `manifest_format.md`.
 
 **Rules**
 - The scintillator is the **only volume that can serve as a parent frame** for
@@ -77,7 +97,9 @@ The active detector tile. **Builder:** `add_scint!`.
   resolved recursively to world coordinates.
 - **No two scintillators sharing a mother may overlap.** Their oriented bounding
   boxes are tested (`scint_overlaps`); an overlap makes Geant4 navigation
-  ambiguous and double-counts energy deposits.
+  ambiguous and double-counts energy deposits. A ring is tested by its bounding
+  box, so the check can flag a tile near its rim that does not really touch
+  it; a tile entirely inside the ring's hole is not flagged.
 
 ---
 
@@ -146,9 +168,12 @@ A reflective coating around a scintillator tile. **Builder:** `add_wrapping!`.
 - `cut` controls the cut-volume candidates:
   - **empty (recommended)** — `PlaceManifest` auto-derives the candidates from
     the reference graph: every fibre already placed whose `mother` *or*
-    `reference` is this scintillator. GODDESS then geometrically filters those
-    down to the ones that actually pierce the shell.
-  - **non-empty** — a manual override; the listed volume names are used verbatim.
+    `reference` is this scintillator, and every SiPM already placed whose
+    `fiber` is this scintillator (its volume and `<name>_coupling` slab).
+    GODDESS then geometrically filters those down to the ones that actually
+    pierce the shell.
+  - **non-empty** — a manual override; the listed volume names are used
+    verbatim. SiPM names and `<name>_coupling` are valid here.
 - One wrapping per scintillator is the normal case.
 
 ---
@@ -164,7 +189,7 @@ jobs — do not conflate them:
 | Field | Role |
 |---|---|
 | `ref_volume` | the **placement frame** for the SiPM body |
-| `fiber` | the **optical coupling partner** |
+| `fiber` | the **optical coupling partner** — a fibre, or a scintillator for direct readout |
 
 | Field | Rule |
 |---|---|
@@ -173,17 +198,23 @@ jobs — do not conflate them:
 | `face_dir` | sensitive-surface normal, **relative to `ref_volume`** |
 | `rel_pos` | sensitive-surface position, **relative to `ref_volume`** |
 | `edge_length` | side length of the square sensitive face (mm) |
-| `fiber` | name of an **earlier** `FIBER` to couple to |
+| `fiber` | name of an **earlier** `FIBER`, or `SCINT` for direct readout, to couple to |
 | `coupling_*` | see §6 |
 | `fiber_is_base` | see §6 |
 
 **Rules**
 - `ref_volume` and `fiber` are unrelated fields. `ref_volume` is purely the
   coordinate frame for `rel_pos`/`face_dir`; `fiber` is the optical target.
-- `ref_volume` can be `"world"` (B2) or a scintillator (B1, B3). The builder
+- `ref_volume` can be `"world"` (e.g. `21_single_bar.jl`) or a scintillator
+  (e.g. `11_block.jl`). The builder
   **rejects a fibre** as `ref_volume`.
-- `fiber` must name a fibre placed earlier in the list.
+- `fiber` must name a fibre or scintillator placed earlier in the list.
 - The SiPM is normally placed **last**, after all fibres and wrappings.
+- **Direct readout** (`fiber` = a scintillator): add the SiPM **before** that
+  scintillator's wrapping, so the wrapping is cut around it (the builder rejects
+  it after), and give `coupling_pos` in the SiPM's own frame so
+  `fiber_is_base = false` (see §6). If the scintillator is wrapped, its
+  `mother` must be `"world"`. See `examples/designs/11_block.jl` and `12_ring.jl`.
 - Caveat — in `g4sipm` mode the world position is computed as
   `ref_volume.GetObjectTranslation() + rel_pos`, which is a true world position
   only when `ref_volume`'s mother is the world (one translation level, rotation
@@ -202,13 +233,20 @@ path only).
 | `coupling_normal` | coupling-surface normal, **relative to the base volume** |
 | `coupling_pos` | coupling-centre position, **relative to the base volume** |
 | `coupling_width` | thickness of the coupling slab (mm) |
-| `fiber_is_base` | selects the base volume: `true` → the fibre, `false` → the SiPM |
+| `fiber_is_base` | selects the base volume: `true` → the `fiber` volume, `false` → the SiPM |
 | `glue_material` | the coupling material (`:cement`) |
 
 **Rules**
 - `coupling_normal`/`coupling_pos` are measured in the frame of the **base
   volume**, which is the fibre when `fiber_is_base = true` and the SiPM when
   `false`. This frame is distinct from the SiPM's `ref_volume`.
+- With a **scintillator** as the base (`fiber_is_base = true`, `fiber` = a
+  scintillator), GODDESS currently crashes while copying the scintillator's
+  optical surface, so the builder rejects it. Use the SiPM as the base: in
+  `add_sipm!`, pass `coupling_pos = G4Coordinate(..., <sipm name>)`. The
+  SiPM's sensitive face is at local z = 0.2525 mm, so a slab flush against it
+  has `coupling_normal = (0,0,1)`, `coupling_pos = (0, 0, 0.2525 mm +
+  coupling_width/2)`.
 - In **`g4sipm` mode** no external coupling is built — the SiPM housing's
   built-in epoxy window (n = 1.5) is the optical interface, and the housing is
   shifted toward the fibre by `coupling_width` to compensate.
@@ -251,7 +289,7 @@ The outer aluminium box and lead sheet. **Builder:** `CasingSpec` directly, or
 | `FIBER` | `start`, `stop`, `bend_axis` | the `reference` volume, else the `mother` |
 | `WRAP` | *(none)* | conforms to the wrapped tile |
 | `SIPM` | `rel_pos`, `face_dir` | the `ref_volume` |
-| `SIPM` | `coupling_pos`, `coupling_normal` | the coupling base volume (fibre or SiPM) |
+| `SIPM` | `coupling_pos`, `coupling_normal` | the coupling base volume (the `fiber` volume or the SiPM) |
 | `CASING` | `module_half_*`, `module_min/max_y` | world |
 
 ## Quick reference — what can each "parent" field name?
@@ -263,4 +301,5 @@ The outer aluminium box and lead sheet. **Builder:** `CasingSpec` directly, or
 | `FIBER.reference` | `""` or an earlier scintillator |
 | `WRAP.scint` | an earlier scintillator |
 | `SIPM.ref_volume` | `"world"` or an earlier scintillator |
-| `SIPM.fiber` | an earlier fibre |
+| `SIPM.fiber` | an earlier fibre or scintillator |
+| `WRAP.cut` entries | any earlier fibre, SiPM, or `<sipm>_coupling` |

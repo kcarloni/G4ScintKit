@@ -2,7 +2,7 @@
 # units: Geant4 internal (mm, radian)
 # SCINT/FIBER/WRAP/SIPM lines, in file order, are the placement order
 # material paths are relative to the GODDESS package root ($GODDESS)
-SETUP B4
+SETUP multi_bar
 SCINT name=scint_1 g4name=scintillator_1 dims=49.5,9.5,1875 pos=-75.75,0,0 rot=1,0,0,0,1,0,0,0,1 mother=world material=source/MaterialProperties/Scintillator/Fermilab_scintillator.properties sensitive=1
 SCINT name=scint_2 g4name=scintillator_2 dims=49.5,9.5,1875 pos=-25.25,0,0 rot=1,0,0,0,1,0,0,0,1 mother=world material=source/MaterialProperties/Scintillator/Fermilab_scintillator.properties sensitive=1
 SCINT name=scint_3 g4name=scintillator_3 dims=49.5,9.5,1875 pos=25.25,0,0 rot=1,0,0,0,1,0,0,0,1 mother=world material=source/MaterialProperties/Scintillator/Fermilab_scintillator.properties sensitive=1
