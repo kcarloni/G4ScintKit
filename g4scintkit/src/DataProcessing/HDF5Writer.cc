@@ -49,6 +49,11 @@ void HDF5Writer::clearAll()
 	SC_SipmName.clear();
 	SC_NAbsorbed.clear();
 
+	SP_EventId.clear();
+	SP_SipmName.clear();
+	SP_Time.clear();
+	SP_Wavelength.clear();
+
 	SH_EventId.clear();
 	SH_NHits.clear();
 	SH_FirstTime.clear();
@@ -142,6 +147,18 @@ void HDF5Writer::addSipmCount(
 	SC_NAbsorbed.push_back(n_absorbed);
 }
 
+void HDF5Writer::addSipmPhoton(
+	int event_id,
+	const std::string& sipm_name,
+	double time_ns,
+	double wavelength_nm)
+{
+	SP_EventId.push_back(event_id);
+	SP_SipmName.push_back(sipm_name);
+	SP_Time.push_back(time_ns);
+	SP_Wavelength.push_back(wavelength_nm);
+}
+
 void HDF5Writer::addSipmHitSummary(
 	int event_id,
 	int n_hits,
@@ -190,7 +207,7 @@ void HDF5Writer::writeDatasets()
 {
 	// Skip if no data was accumulated (e.g. from a zero-event init run)
 	if (IN_EventId.empty() && PH_EventId.empty() && OP_EventId.empty()
-	    && SC_EventId.empty()
+	    && SC_EventId.empty() && SP_EventId.empty()
 	    && SH_EventId.empty() && DS_EventId.empty() && VT_EventId.empty())
 		return;
 
@@ -274,6 +291,29 @@ void HDF5Writer::writeDatasets()
 		writeIntDataset(grp, "g4event_id", SC_EventId);
 		writeStringDataset(grp, "sipm_name", SC_SipmName);
 		writeIntDataset(grp, "n_absorbed", SC_NAbsorbed);
+	}
+
+	// --- sipm_photons (1 row per absorbed photon; only with --writeSipmPhotons) ---
+	// Written after sipm_counts so existing groups keep their creation order.
+	// With the option on, the group is written even with zero rows (e.g. no
+	// optical photon tracking, or only G4SiPM-model SiPMs): the base-class
+	// helpers skip empty vectors, so zero-length datasets are created here.
+	if (WriteSipmPhotons || !SP_EventId.empty()) {
+		H5::Group grp = createOrderedGroup(runGrp, "sipm_photons");
+		if (SP_EventId.empty()) {
+			hsize_t dims[1] = { 0 };
+			H5::DataSpace empty(1, dims);
+			H5::StrType strType(H5::PredType::C_S1, H5T_VARIABLE);
+			grp.createDataSet("g4event_id", H5::PredType::NATIVE_INT, empty);
+			grp.createDataSet("sipm_name", strType, empty);
+			grp.createDataSet("time_ns", H5::PredType::NATIVE_DOUBLE, empty);
+			grp.createDataSet("wavelength_nm", H5::PredType::NATIVE_DOUBLE, empty);
+		} else {
+			writeIntDataset(grp, "g4event_id", SP_EventId);
+			writeStringDataset(grp, "sipm_name", SP_SipmName);
+			writeDoubleDataset(grp, "time_ns", SP_Time);
+			writeDoubleDataset(grp, "wavelength_nm", SP_Wavelength);
+		}
 	}
 
 }

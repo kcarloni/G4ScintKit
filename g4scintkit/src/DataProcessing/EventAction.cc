@@ -322,6 +322,19 @@ void EventAction::processEventData(const G4Event* theEvent)
 			h5Writer->addSipmCount(EventID, std::string(entry.first.c_str()), entry.second);
 	}
 
+	// Per-photon SiPM absorptions (sipm_photons): one row per optical photon
+	// absorbed in a GODDeSS photon detector, only with --writeSipmPhotons.
+	// sipm_name uses the same convention as sipm_counts.
+	if (Messenger->GetWriteSipmPhotons())
+	{
+		const auto& names = EventInformation->GetPhotonDetectorAbsorptionNames();
+		const auto& times = EventInformation->GetPhotonDetectorAbsorptionTimes();
+		const auto& wavelengths = EventInformation->GetPhotonDetectorAbsorptionWavelengths();
+		for (size_t i = 0; i < names.size(); ++i)
+			h5Writer->addSipmPhoton(EventID, std::string(names[i].c_str()),
+			                        times[i] / CLHEP::ns, wavelengths[i] / CLHEP::nm);
+	}
+
 #ifdef USE_G4SIPM
 	// --- G4SiPM hit, digi, and voltage trace data ---
 	// Probe the hit collections unconditionally — the dynamic_cast filters

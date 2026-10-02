@@ -266,6 +266,31 @@ public:
 	{ return AbsorbedInPhotonDetectorByName; }
 
 	/**
+	 *  Function to record one optical photon absorbed in a photon detector (only filled when --writeSipmPhotons is set).
+	 */
+	void AddPhotonDetectorAbsorption(const G4String& photonDetectorName, G4double globalTime, G4double wavelength)
+	{
+		PDPhotonName.push_back(photonDetectorName);
+		PDPhotonTime.push_back(globalTime);
+		PDPhotonWavelength.push_back(wavelength);
+	}
+	/**
+	 *  @return photon detector names of the recorded absorbed photons (one entry per photon, in tracking order)
+	 */
+	const std::vector<G4String>& GetPhotonDetectorAbsorptionNames() const
+	{ return PDPhotonName; }
+	/**
+	 *  @return global absorption times (Geant4 internal units) of the recorded absorbed photons
+	 */
+	const std::vector<G4double>& GetPhotonDetectorAbsorptionTimes() const
+	{ return PDPhotonTime; }
+	/**
+	 *  @return wavelengths (Geant4 internal units) of the recorded absorbed photons
+	 */
+	const std::vector<G4double>& GetPhotonDetectorAbsorptionWavelengths() const
+	{ return PDPhotonWavelength; }
+
+	/**
 	 *  Function to increment the number of scintillation photons that have been absorbed in a photon detector.
 	 */
 	void IncAbsorbedScintiPhotonInPhotonDetectorCount()
@@ -418,7 +443,7 @@ public:
 	 *  Function to removed all saved data.
 	 */
 	void clean()
-	{ ParticleVector.clear(); AbsorbedInPhotonDetectorByName.clear(); }
+	{ ParticleVector.clear(); AbsorbedInPhotonDetectorByName.clear(); PDPhotonName.clear(); PDPhotonTime.clear(); PDPhotonWavelength.clear(); }
 
 
 
@@ -440,6 +465,9 @@ private:
 	G4int AbsorbedCerenkovPhotonInPhotonDetector;
 	G4int AbsorbedWLSPhotonInPhotonDetector;
 	std::map<G4String, G4int> AbsorbedInPhotonDetectorByName;
+	std::vector<G4String> PDPhotonName;
+	std::vector<G4double> PDPhotonTime;
+	std::vector<G4double> PDPhotonWavelength;
 	G4int AbsorbedInScinti;
 	G4int AbsorbedScintiPhotonInScinti;
 	G4int AbsorbedCerenkovPhotonInScinti;

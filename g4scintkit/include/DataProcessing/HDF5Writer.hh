@@ -2,7 +2,7 @@
  * HDF5Writer.hh
  *
  * Scintillator + SiPM event HDF5 writer.  Accumulates simulation data
- * and writes input, particle_hits, optical_photons, sipm_counts, sipm_hits,
+ * and writes input, particle_hits, optical_photons, sipm_counts, sipm_photons, sipm_hits,
  * sipm_digi_summary, and sipm_voltage_trace tables.
  * Inherits generic I/O utilities from HDF5TableWriter (in GODDeSS).
  */
@@ -60,6 +60,17 @@ public:
 		int event_id,
 		const std::string& sipm_name,
 		int n_absorbed);
+
+	// ---- sipm_photons (1 row per optical photon absorbed in a GODDeSS SiPM; opt-in) ----
+	void addSipmPhoton(
+		int event_id,
+		const std::string& sipm_name,
+		double time_ns,
+		double wavelength_nm);
+
+	// When on, sipm_photons is written for every run, even with zero rows
+	// (so its presence tells the reader the option was enabled).
+	void setWriteSipmPhotons(bool on) { WriteSipmPhotons = on; }
 
 	// ---- sipm_hits (1 row per event, aggregated) ----
 	void addSipmHitSummary(
@@ -125,6 +136,13 @@ private:
 	std::vector<int>         SC_EventId;
 	std::vector<std::string> SC_SipmName;
 	std::vector<int>         SC_NAbsorbed;
+
+	// --- sipm_photons accumulators (1 row per absorbed photon) ---
+	bool                     WriteSipmPhotons = false;
+	std::vector<int>         SP_EventId;
+	std::vector<std::string> SP_SipmName;
+	std::vector<double>      SP_Time;
+	std::vector<double>      SP_Wavelength;
 
 	// --- sipm_hits accumulators ---
 	std::vector<int>    SH_EventId;

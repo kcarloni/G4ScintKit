@@ -22,6 +22,7 @@
 void SimulationMessenger::SetNewValue(G4UIcommand* command, G4String newValue)
 {
 	if(command == TrackPhotonsCmd) TrackPhotons = TrackPhotonsCmd->GetNewBoolValue(newValue);
+	else if(command == WriteSipmPhotonsCmd) WriteSipmPhotons = WriteSipmPhotonsCmd->GetNewBoolValue(newValue);
 	else if(command == OutputFileCmd)
 	{
 		DataFile = newValue;

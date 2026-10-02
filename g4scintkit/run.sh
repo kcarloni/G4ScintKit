@@ -35,6 +35,13 @@ All long options accept either `--flag value` or `--flag=value`.
 Run settings:
   --nevents <N>             Number of events (default: 1; 0 = interactive/visu).
   --trackphotons true|false Track optical photons (default: false).
+  --writesipmphotons true|false
+                            Write one HDF5 row (sipm_photons) per photon
+                            absorbed in a SiPM, with time and wavelength
+                            (default: false). Requires optical photon tracking
+                            (--trackphotons true). Applies only to SiPMs
+                            without a G4SiPM model= (GODDeSS ideal
+                            photodetector): photons before any PDE.
   --seed <int|clock>        Random seed; "clock" derives from system time
                             (default: 12345).
   --runid <int>             Run ID counter override.
@@ -70,6 +77,7 @@ EOF
 NumberOfEvents="1"
 NeventsSet=false
 TrackOpticalPhotons="false"
+WriteSipmPhotons="false"
 ParticleListFile=""
 ManifestFile=""
 
@@ -118,6 +126,7 @@ while [[ $# -gt 0 ]]; do
         --runid)        RunID="$2"; shift 2 ;;
         --nevents)      NumberOfEvents="$2"; NeventsSet=true; shift 2 ;;
         --trackphotons) TrackOpticalPhotons="$2"; shift 2 ;;
+        --writesipmphotons) WriteSipmPhotons="$2"; shift 2 ;;
         # injection
         --injparticle)  Inj_Particle="$2"; shift 2 ;;
         --injenergy)    Inj_Energy="$2"; shift 2 ;;
@@ -234,6 +243,9 @@ echo "--outDir      $OutputDirectory" >> "$InitFile"
 if ! $TrackOpticalPhotons; then
     echo "speed up: we won't track optical photons!"
     echo "--noOpticalPhotonTracking" >> "$InitFile"
+fi
+if $WriteSipmPhotons; then
+    echo "--writeSipmPhotons" >> "$InitFile"
 fi
 if [ -n "$FilenamePhrase" ]; then
     echo "--add $FilenamePhrase" >> "$InitFile"

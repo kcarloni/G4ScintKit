@@ -267,8 +267,11 @@ long option accepts either `--flag value` or `--flag=value`:
 | `--injpos "<x y z unit>"` | Centre of the injection plane, in world coordinates (default `"0 200 0 mm"`) |
 | `--injdir "<x y z>"` | Injection direction (default `"0 -1 0"`) |
 | `--trackphotons true\|false` | Track optical photons (default `false`). While off, the SiPM records nothing — scintillation photons are counted but not propagated — and turning it on is ~70× slower |
+| `--writesipmphotons true\|false` | Also write `sipm_photons`, one row per photon absorbed in a SiPM with its time and wavelength, so a PDE can be applied afterwards (default `false`; ~55 bytes per photon). Requires optical photon tracking (`--trackphotons true`) and applies only to SiPMs without a G4SiPM `model=` (GODDeSS ideal photodetector; photons before any PDE). When on, the group is written even if it has zero rows |
 | `--seed <int\|clock>` | Random seed (default `12345`), so runs are reproducible by default |
 | `--dryrun` | Write and print `Run.init`, `GPS.mac` and `run_info.txt`, then exit without simulating |
+
+Optical photon tracking is ON by default when calling the C++ `g4scint` binary directly (opt out with `--noOpticalPhotonTracking`) but OFF by default in `run.sh` (opt in with `--trackphotons true`).
 
 ### The bundled geometries
 
@@ -488,6 +491,12 @@ SimulationOutput with 5 groups:
 
 `sipm_counts` has one row per event per SiPM (zeros included): `event_id`,
 `sipm_name`, `n_absorbed` (photons absorbed by that SiPM) and `run_id`.
+
+With `--writesipmphotons true` there is also `sipm_photons`, one row per
+absorbed photon: `event_id`, `sipm_name` (same names as `sipm_counts`), `time`
+(global absorption time, ns), `wavelength` (nm, from λ = hc/E) and `run_id`.
+Its rows per (event, SiPM) add up to `sipm_counts.n_absorbed`. Only GODDeSS
+photon detectors are recorded; g4sipm SiPMs are not.
 
 ## Troubleshooting
 

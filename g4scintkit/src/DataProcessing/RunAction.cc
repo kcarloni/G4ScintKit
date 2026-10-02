@@ -31,6 +31,7 @@ void RunAction::BeginOfRunAction(const G4Run* aRun)
 		G4cout << "### Run " << runID << " start." << G4endl;
 
 	// Open HDF5 writer for this run
+	Messenger->GetHDF5Writer()->setWriteSipmPhotons(Messenger->GetWriteSipmPhotons());
 	Messenger->GetHDF5Writer()->open(Messenger->GetHDF5FileName(), runID);
 
 	Timer->Start();

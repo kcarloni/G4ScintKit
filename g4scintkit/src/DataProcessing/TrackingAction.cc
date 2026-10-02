@@ -10,6 +10,10 @@
 #include <G4Track.hh>
 #include <G4OpticalPhoton.hh>
 #include <G4ParticleTable.hh>
+#include <G4PhysicalConstants.hh>
+#include <G4SystemOfUnits.hh>
+
+#include <cmath>
 
 #include <TrackingAction.hh>
 
@@ -160,6 +164,14 @@ void TrackingAction::PostUserTrackingAction(const G4Track* aTrack)
 					// count the optical photons absorbed in SiPMs
 					EventInformation->IncAbsorbedInPhotonDetectorCount();
 					EventInformation->IncAbsorbedInPhotonDetectorCount(nameOfVolumeThatWasHit);
+
+					// per-photon record (sipm_photons): absorption time and wavelength, lambda = h c / E
+					if(Messenger->GetWriteSipmPhotons())
+					{
+						G4double photonEnergy = aTrack->GetTotalEnergy();
+						G4double wavelength = photonEnergy > 0. ? CLHEP::h_Planck * CLHEP::c_light / photonEnergy : NAN;
+						EventInformation->AddPhotonDetectorAbsorption(nameOfVolumeThatWasHit, EventInformation->GetGlobalAbsorptionTime(trackID), wavelength);
+					}
 
 					if(IsScintiPhoton) EventInformation->IncAbsorbedScintiPhotonInPhotonDetectorCount();
 					else if(IsCerenkovPhoton) EventInformation->IncAbsorbedCerenkovPhotonInPhotonDetectorCount();

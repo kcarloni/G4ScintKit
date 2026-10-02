@@ -102,6 +102,28 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 			"(named --setup geometries have been removed)");
 	G4cout << "DetectorConstruction: reading geometry manifest " << manifestInput << G4endl;
 	GeometryManifest manifest = ManifestFile::Read(manifestInput);
+
+	// --writeSipmPhotons only sees GODDeSS photon detectors (SiPMs without a
+	// G4SiPM model=); warn if any SiPM in this geometry will contribute no rows.
+	if (Messenger->GetWriteSipmPhotons())
+	{
+		std::vector<G4String> modelSipms;
+		for (size_t i = 0; i < manifest.placements.size(); ++i)
+		{
+			const PlacementEntry& p = manifest.placements[i];
+			if (p.kind == PlacementEntry::SIPM && !p.sipm.model.empty())
+				modelSipms.push_back(p.sipm.name + " (model=" + p.sipm.model + ")");
+		}
+		if (!modelSipms.empty())
+		{
+			G4cerr << G4endl << "WARNING: --writeSipmPhotons is set but " << modelSipms.size()
+			       << " SiPM(s) in the geometry use a G4SiPM model; they get no sipm_photons rows"
+			       << " (only GODDeSS ideal photodetectors are written):" << G4endl;
+			for (size_t i = 0; i < modelSipms.size(); ++i)
+				G4cerr << "           " << modelSipms[i] << G4endl;
+			G4cerr << G4endl;
+		}
+	}
 	PlaceManifest(manifest, world_physical, world_logical);
 
 	G4String dumpPath = Messenger->GetManifestDumpFile();

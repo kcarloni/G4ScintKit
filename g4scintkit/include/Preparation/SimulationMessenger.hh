@@ -43,6 +43,7 @@ public:
 	, RunInformation(0)
 	, DiffuserPropertyFile("")
 	, TrackPhotons(true)
+	, WriteSipmPhotons(false)
 	, CurrentRunId(-1)
 	, CurrentCsvEventId(-1)
 	, Quiet(false)
@@ -62,6 +63,10 @@ public:
 		TrackPhotonsCmd->SetGuidance("Switch optical photon tracking on/off. Default is \"true\" ");
 		TrackPhotonsCmd->SetDefaultValue(true);
 
+		WriteSipmPhotonsCmd = new G4UIcmdWithABool("/simulation/writeSipmPhotons",this);
+		WriteSipmPhotonsCmd->SetGuidance("Write time and wavelength of every optical photon absorbed in a SiPM to the HDF5 group sipm_photons. Requires optical photon tracking; applies only to SiPMs without a G4SiPM model= (GODDeSS ideal photodetector, photons before any PDE). Default is \"false\" ");
+		WriteSipmPhotonsCmd->SetDefaultValue(false);
+
 		OutputFileCmd = new G4UIcmdWithAString("/simulation/outFileName", this);
 		OutputFileCmd->SetGuidance("Set the output file.");
 		OutputFileCmd->SetDefaultValue("outputSimulation.txt");
@@ -77,6 +82,7 @@ public:
 		delete H5Writer;
 		delete OutputFileCmd;
 		delete TrackPhotonsCmd;
+		delete WriteSipmPhotonsCmd;
 		delete SimulationDir;
 	}
 
@@ -88,6 +94,7 @@ private:
 	G4UIdirectory* SimulationDir;
 
 	G4UIcmdWithABool* TrackPhotonsCmd;
+	G4UIcmdWithABool* WriteSipmPhotonsCmd;
 	G4UIcmdWithAString* OutputFileCmd;
 
 	GODDeSS_Messenger * GoddessMessenger;
@@ -97,6 +104,7 @@ private:
 	UserRunInformation * RunInformation;
 	G4String DiffuserPropertyFile;
 	G4bool TrackPhotons;
+	G4bool WriteSipmPhotons;
 	G4int CurrentRunId;
 	G4int CurrentCsvEventId;
 	G4bool Quiet;
@@ -164,6 +172,17 @@ public:
 	 */
 	G4bool GetTrackPhotons() const
 	{ return TrackPhotons; }
+
+	/**
+	 *  Set whether each optical photon absorbed in a GODDeSS photon detector is written (time, wavelength) to the sipm_photons HDF5 group.
+	 */
+	void SetWriteSipmPhotons(G4bool writeSipmPhotons)
+	{ WriteSipmPhotons = writeSipmPhotons; }
+	/**
+	 *  @return G4bool, whether absorbed photon-detector photons are recorded individually
+	 */
+	G4bool GetWriteSipmPhotons() const
+	{ return WriteSipmPhotons; }
 
 	void SetCurrentRunId(G4int runId)
 	{ CurrentRunId = runId; }

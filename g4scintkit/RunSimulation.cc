@@ -68,6 +68,7 @@ G4int EventVerbosity;
 G4int TrackingVerbosity;
 G4int HadronicVerbosity;
 G4bool DontTrackOpticalPhotons;
+G4bool WriteSipmPhotons;
 
 G4int RunID;
 G4int Seed;
@@ -96,6 +97,7 @@ int main(int argc, char** argv)
 	TrackingVerbosity = 0;
 	HadronicVerbosity = 0;
 	DontTrackOpticalPhotons = false;
+	WriteSipmPhotons = false;
 	RunID = -1;
 	Seed = -1;
 	Quiet = false;
@@ -104,6 +106,10 @@ int main(int argc, char** argv)
 	ParseCommandLine(argc, argv);
 
 	if(InitFile != "") ParseInitFile(InitFile);
+
+	if(WriteSipmPhotons && DontTrackOpticalPhotons)
+		G4cerr << G4endl << "WARNING: --writeSipmPhotons is set together with --noOpticalPhotonTracking: no optical photons"
+		       << " reach the SiPMs, so the sipm_photons group will be written with zero rows." << G4endl << G4endl;
 
 	// get environment variable "SIMDIR":
 	G4String simDir = "";
@@ -173,6 +179,7 @@ int main(int argc, char** argv)
 	simulationMessenger->SetUseParticleListSource(UseParticleListSource);
 	simulationMessenger->SetSearchOverlaps(SearchOverlaps);
 	simulationMessenger->SetTrackPhotons(!DontTrackOpticalPhotons);
+	simulationMessenger->SetWriteSipmPhotons(WriteSipmPhotons);
 	simulationMessenger->SetQuiet(Quiet);
 
 	// compose the HDF5 output file name
@@ -484,6 +491,7 @@ void ParseCommandLine(int argc, char** argv)
 			{
 				G4cout << "--------DontTrackOpticalPhotons " << DontTrackOpticalPhotons << G4endl; continue;
 			}
+			if(getBooleanOption(arg, argv, "--writeSipmPhotons", WriteSipmPhotons, "Writing time and wavelength of every photon absorbed in a SiPM.")) continue;
 			if(getStringlikeOption(arg, argv, "--manifest", ManifestFile, "geometry manifest file")) continue;
 			if(getIntegerOption(arg, argv, "--runID", RunID, "run ID")) continue;
 			if(getIntegerOption(arg, argv, "--seed", Seed, "random seed")) continue;
@@ -656,7 +664,6 @@ void Help()
 	G4cout << "                                              This can either be a macro for the General Particle Source (if the \"--usePhotonList\""      << G4endl;
 	G4cout << "                                              option IS NOT set) or a list with photons (if the \"--usePhotonList\" option IS set)."       << G4endl;
 	G4cout << "            --overlap                       : Search for overlaps in the setup. Default is: \"false\""                                     << G4endl;
-	G4cout << "            --fibre <filename.properties>   : Get material properties of the fibre from <filename.properties>"                             << G4endl;
 	G4cout << "            --outDir <directory>            : Define output directory. This directory must exisit! Default is: \"./\""                     << G4endl;
 	G4cout << "            --add <phrase>                  : Add <phrase> to HDF5 output filename (simulation.h5)."                                       << G4endl;
 	G4cout << "            --controlVerbose <number>       : Specify the GEANT4 verbosity level set using \"/control/verbose\". Default is: \"0\""        << G4endl;
@@ -665,6 +672,9 @@ void Help()
 	G4cout << "            --trackingVerbose <number>      : Specify the GEANT4 verbosity level set using \"/tracking/verbose\". Default is: \"0\""       << G4endl;
 	G4cout << "            --hadronicVerbose <number>     : Specify the GEANT4 verbosity level set using \"/process/had/verbose\". Default is: \"0\""  << G4endl;
 	G4cout << "            --noOpticalPhotonTracking       : Do not track optical photons when simulating events."                                        << G4endl;
+	G4cout << "            --writeSipmPhotons              : Write one row per photon absorbed in a SiPM (time, wavelength) to HDF5 group sipm_photons." << G4endl;
+	G4cout << "                                              Requires optical photon tracking (no --noOpticalPhotonTracking). Applies only to SiPMs"     << G4endl;
+	G4cout << "                                              without a G4SiPM model= (GODDeSS ideal photodetector): photons before any PDE."              << G4endl;
 	G4cout << "            --manifest <filename>           : REQUIRED. Geometry manifest describing the setup to build."                                  << G4endl;
 	G4cout << "                                              A flat text file of SETUP/SCINT/FIBER/WRAP/SIPM/CASING lines; file order is"                 << G4endl;
 	G4cout << "                                              placement order. See docs/manifest_format.md. Material paths inside it may be"              << G4endl;
