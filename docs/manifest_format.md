@@ -35,7 +35,9 @@ in Geant4 internal units — **millimetres and radians**.
 cosmetic: GODDESS's `ConstructWrapping` subtracts every volume that exists at
 the moment it is called, so a `WRAP` line placed before its bar's fibres
 produces different — usually wrong — geometry than one placed after. Write
-`SCINT`, then that bar's `FIBER`s, then its `WRAP`, then `SIPM`.
+`SCINT`, then that bar's `FIBER`s, then its `WRAP`, then `SIPM`. A SiPM that
+reads a scintillator directly (no fibre) goes *before* the `WRAP` instead —
+`SCINT`, `SIPM`, `WRAP` — so the wrapping is cut open around it.
 
 ## Entry types
 
@@ -54,6 +56,23 @@ names the geometry in the output.
 | `mother` | Enclosing volume's `name`, or `world` |
 | `material` | GODDESS `.properties` file — see below |
 | `sensitive` | `1` to attach a sensitive detector, `0` for passive |
+| `shape` | Optional: `box` (the default when omitted) or `ring` |
+
+A `shape=ring` tile is an annulus about its **local z axis**, with sanded flats
+on the outer rim. It takes these extra keys:
+
+| Key | Meaning |
+|---|---|
+| `rmin`, `rmax` | Inner and outer radius |
+| `thickness` | **Full** thickness along local z |
+| `flats` | Comma-separated angles (radians, about local z, measured from local +x) of the flats' outward normals. May be empty |
+| `flat_width` | Width of each flat (the chord it cuts off the rim). Required if `flats` is non-empty |
+
+Each flat is a plane at distance `sqrt(rmax² − (flat_width/2)²)` from the axis.
+`dims` is still required and must equal the bounding box
+`2·rmax,2·rmax,thickness`. Use `rot` to orient the ring; e.g.
+`rot=1,0,0,0,0,1,0,-1,0` puts its axis along world y. A ring tile cannot be a
+twin tile or have a dimple. Its `WRAP` follows the ring's shape.
 
 ### `FIBER` — one fibre segment
 
@@ -79,7 +98,7 @@ A routed fibre is many `FIBER` lines sharing a `loop_id`, each `straight` or
 | `scint` | `name` of the `SCINT` to wrap |
 | `g4name` | Geant4 volume name, may be empty |
 | `material` | `.properties` file |
-| `cut` | Comma-separated volume names to exclude, may be empty |
+| `cut` | Comma-separated volume names to cut out of the wrapping. Empty = automatic: the tile's fibres, plus every earlier `SIPM` reading this tile directly (its volume and its coupling slab). Explicit names may include SiPMs (`<name>`) and their couplings (`<name>_coupling`) |
 
 ### `SIPM` — a photon detector
 
@@ -89,10 +108,27 @@ A routed fibre is many `FIBER` lines sharing a `loop_id`, each `straight` or
 | `face_dir` | Outward normal of the sensitive face |
 | `rel_pos` | Position within `ref_volume` |
 | `edge_length` | Square sensor edge, mm |
-| `fiber` | `name` of the fibre segment being read out |
+| `fiber` | `name` of the volume being read out: a `FIBER` segment, or a `SCINT` for direct readout |
 | `coupling_normal`, `coupling_pos`, `coupling_width` | Optical coupling slab |
-| `fiber_is_base` | `1` if `coupling_pos` is in the fibre's frame |
+| `fiber_is_base` | `1` if `coupling_pos` is in the `fiber` volume's frame, `0` if in the SiPM's frame |
 | `model` | Optional g4sipm model id. Omit for the GODDESS photon detector |
+
+The sensitive face sits at `rel_pos` and `face_dir` points from it toward the
+volume being read; the SiPM body (0.505 mm deep) extends the other way. In the
+SiPM's own frame (`fiber_is_base=0`) local +z is `face_dir` and the face is at
+z = 0.2525 mm, so a slab flush against it has `coupling_normal=0,0,1
+coupling_pos=0,0,<0.2525 + coupling_width/2>`.
+
+A placed SiPM can be referred to by its `name`, and its coupling slab by
+`<name>_coupling` (e.g. in a `WRAP` `cut=` list).
+
+**Reading a scintillator directly.** Set `fiber=<scint name>` and put
+`rel_pos` `coupling_width` outside the face, so the slab fills the gap. Use
+`fiber_is_base=0`: with the scintillator as the base (`fiber_is_base=1`) the
+GODDESS coupling currently crashes (segfault) while copying the
+scintillator's surface. See `g4scintkit/examples/block_short_end.manifest`
+(one SiPM on a bar's end face) and `ring_4sipm.manifest` (a ring tile with a
+SiPM on each of four flats).
 
 ### `CASING` — optional aluminium box and lead sheet
 
@@ -170,6 +206,8 @@ bash g4scintkit/run.sh --outdir output/hand --manifest my.manifest --nevents 10
 - **`dims` is full extents**, while `module_half_x` / `module_half_z` are
   half-lengths. Mixing these up is the most common hand-writing error.
 - **Reordering lines changes the geometry.** See the ordering note above.
+- **A SiPM on a bare scintillator face must come before the `WRAP`.**
+  Otherwise the wrapping is not cut open around it and overlaps it.
 - **The fibre must protrude past the face the SiPM reads.** If a fibre ends
   inside its mother volume and you place the SiPM beyond that end, the optical
   coupling has no volume to live in, and construction aborts with

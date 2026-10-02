@@ -308,6 +308,20 @@ void EventAction::processEventData(const G4Event* theEvent)
 		num_Absorbed_inScinti
 	);
 
+	// Per-SiPM absorbed-photon counts (sipm_counts): one row per GODDeSS photon
+	// detector in the geometry, including zero-count rows. Keys are the PD
+	// sensitive-volume names (= manifest SIPM name=). std::map keeps the rows
+	// sorted by name within the event.
+	{
+		std::map<G4String, G4int> countsBySipm;
+		for (const G4String& pdName : GoddessDataStorage->GetPhotonSensitiveDetectorVolumeNames())
+			countsBySipm[pdName] = 0;
+		for (const auto& entry : EventInformation->GetAbsorbedInPhotonDetectorCountByName())
+			countsBySipm[entry.first] = entry.second;
+		for (const auto& entry : countsBySipm)
+			h5Writer->addSipmCount(EventID, std::string(entry.first.c_str()), entry.second);
+	}
+
 #ifdef USE_G4SIPM
 	// --- G4SiPM hit, digi, and voltage trace data ---
 	// Probe the hit collections unconditionally — the dynamic_cast filters

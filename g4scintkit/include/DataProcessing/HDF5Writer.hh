@@ -2,7 +2,7 @@
  * HDF5Writer.hh
  *
  * Scintillator + SiPM event HDF5 writer.  Accumulates simulation data
- * and writes input, particle_hits, optical_photons, sipm_hits,
+ * and writes input, particle_hits, optical_photons, sipm_counts, sipm_hits,
  * sipm_digi_summary, and sipm_voltage_trace tables.
  * Inherits generic I/O utilities from HDF5TableWriter (in GODDeSS).
  */
@@ -54,6 +54,12 @@ public:
 		int n_absorbed_fibre,
 		int n_absorbed_sipm,
 		int n_absorbed_scinti);
+
+	// ---- sipm_counts (1 row per event and SiPM, long format) ----
+	void addSipmCount(
+		int event_id,
+		const std::string& sipm_name,
+		int n_absorbed);
 
 	// ---- sipm_hits (1 row per event, aggregated) ----
 	void addSipmHitSummary(
@@ -114,6 +120,11 @@ private:
 	std::vector<int> OP_NAbsFibre;
 	std::vector<int> OP_NAbsSipm;
 	std::vector<int> OP_NAbsScinti;
+
+	// --- sipm_counts accumulators (1 row per event and SiPM) ---
+	std::vector<int>         SC_EventId;
+	std::vector<std::string> SC_SipmName;
+	std::vector<int>         SC_NAbsorbed;
 
 	// --- sipm_hits accumulators ---
 	std::vector<int>    SH_EventId;

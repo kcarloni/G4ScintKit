@@ -113,7 +113,8 @@ private:
 		const G4ThreeVector& couplingPos,
 		G4double couplingWidth,
 		G4bool fiberIsBase = true,
-		const G4String& model = "");
+		const G4String& model = "",
+		G4VPhysicalVolume** couplingPhysical = 0);
 
 	void CleanUp();
 

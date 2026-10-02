@@ -145,6 +145,20 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 			if (!s.g4name.empty()) STConstructor->SetScintillatorName(s.g4name);
 			STConstructor->SetScintillatorTransformation(makeTransform(s.rot, s.pos));
 			if (s.sensitive) STConstructor->ConstructASensitiveDetector();
+			if (s.shape == "ring")
+			{
+				// dims stays required and must be the ring's bounding box, so
+				// every SCINT line carries its extent under the same key.
+				const G4ThreeVector bbox(2 * s.rmax, 2 * s.rmax, s.thickness);
+				if (!((s.dims - bbox).mag() <= 1e-9 * (1. + bbox.mag())))
+					throw std::runtime_error("PlaceManifest: ring SCINT '"
+						+ std::string(s.name) + "' must have dims=2*rmax,2*rmax,thickness");
+				if (!s.flats.empty() && std::isnan(s.flat_width))
+					throw std::runtime_error("PlaceManifest: ring SCINT '"
+						+ std::string(s.name) + "' has flats but no flat_width");
+				STConstructor->SetScintillatorRingShape(
+					s.rmin, s.rmax, s.thickness, s.flats, s.flat_width);
+			}
 
 			G4ScintillatorTile* tile = STConstructor->ConstructScintillator(
 				s.dims, ManifestFile::ResolveMaterialPath(s.material_file),
@@ -192,7 +206,7 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 
 			// Wrapping cut-volume candidates. An explicit w.cut is used
 			// verbatim (manual override); otherwise the candidates are
-			// auto-derived from the manifest reference graph in two passes:
+			// auto-derived from the manifest reference graph (passes 1-3):
 			//   pass 1 — every earlier fibre that belongs to this tile (its
 			//            mother or reference is the wrapped scintillator);
 			//   pass 2 — every earlier fibre sharing a loop_id with one from
@@ -241,6 +255,28 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 							cuts.push_back(lookupVolume(physicalOf, cf.name));
 					}
 				}
+				// pass 3 — every earlier SiPM that reads this scintillator
+				// directly (fiber == the wrapped scint): the SiPM volume and
+				// its coupling slab, so the wrapping is cut open around them.
+				for (size_t j = 0; j < i; ++j)
+				{
+					if (manifest.placements[j].kind != PlacementEntry::SIPM)
+						continue;
+					const SipmEntry& cs = manifest.placements[j].sipm;
+					if (cs.fiber != w.scint) continue;
+					// The SiPM and its coupling live in the world, and GODDESS
+					// only cuts volumes sharing the wrapping's mother, so a
+					// nested scintillator would be wrapped straight over them.
+					if (physicalOf.at(w.scint)->GetMotherLogical() != world_logical)
+						throw std::runtime_error(
+							"PlaceManifest: SIPM '" + std::string(cs.name)
+							+ "' reads scintillator '" + std::string(w.scint)
+							+ "' directly, which is only supported when that scintillator's mother is the world");
+					cuts.push_back(lookupVolume(physicalOf, cs.name));
+					std::map<G4String, G4VPhysicalVolume*>::const_iterator ct =
+						physicalOf.find(cs.name + "_coupling");
+					if (ct != physicalOf.end()) cuts.push_back(ct->second);
+				}
 			}
 			STConstructor->SetWrappingCutVolumes(cuts);
 			std::map<G4String, G4ScintillatorTile*>::const_iterator it =
@@ -256,7 +292,12 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 		case PlacementEntry::SIPM:
 		{
 			const SipmEntry& sp = p.sipm;
-			ConstructSiPM(
+			if (physicalOf.count(sp.name) || physicalOf.count(sp.name + "_coupling"))
+				throw std::runtime_error("PlaceManifest: SIPM name '"
+					+ std::string(sp.name) + "' (or '" + std::string(sp.name)
+					+ "_coupling') is already used by another volume");
+			G4VPhysicalVolume* couplingPhysical = 0;
+			G4VPhysicalVolume* sipmPhysical = ConstructSiPM(
 				sp.name,
 				lookupVolume(physicalOf, sp.ref_volume),
 				sp.face_dir,
@@ -269,7 +310,12 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 				sp.coupling_pos,
 				sp.coupling_width,
 				sp.fiber_is_base,
-				sp.model);
+				sp.model,
+				&couplingPhysical);
+			// Register the SiPM (and its coupling slab, if one was built) so
+			// later entries — a WRAP's cut list — can refer to them by name.
+			physicalOf[sp.name] = sipmPhysical;
+			if (couplingPhysical) physicalOf[sp.name + "_coupling"] = couplingPhysical;
 			break;
 		}
 		}
@@ -492,7 +538,10 @@ void DetectorConstruction::CleanUp()
 
 
 /**
- *  Construct the photon detector and its optical coupling to the fiber.
+ *  Construct the photon detector and its optical coupling to the volume it
+ *  reads out (`fiberPhysical`: a fibre, or a scintillator for direct readout).
+ *  If `couplingPhysical` is given, it receives the coupling slab's physical
+ *  volume, or 0 when none is built (g4sipm path, or zero coupling width).
  *
  *  Dispatch is per-SiPM via `model`: a non-empty alias selects a g4sipm
  *  SiPM model (via G4SipmModelFactory) and the housing's built-in epoxy
@@ -512,8 +561,11 @@ G4VPhysicalVolume* DetectorConstruction::ConstructSiPM(
 	const G4ThreeVector& couplingPos,
 	G4double couplingWidth,
 	G4bool fiberIsBase,
-	const G4String& model)
+	const G4String& model,
+	G4VPhysicalVolume** couplingPhysical)
 {
+	if (couplingPhysical) *couplingPhysical = 0;
+
 #ifdef USE_G4SIPM
 	if (!model.empty())
 	{
@@ -600,18 +652,21 @@ G4VPhysicalVolume* DetectorConstruction::ConstructSiPM(
 	OCConstructor->SetCouplingName(name + "_coupling");
 	OCConstructor->SetCouplingSurfaceNormalRelativeToBaseVolume(couplingNormal);
 	OCConstructor->SetCouplingCentrePositionRelativeToBaseVolume(couplingPos);
+	G4OpticalCoupling* coupling = 0;
 	if (fiberIsBase)
 	{
-		OCConstructor->CoupleVolumes(
+		coupling = OCConstructor->CoupleVolumes(
 			fiberPhysical, sipmPhysical,
 			edgeLength, couplingWidth, worldPhysical);
 	}
 	else
 	{
-		OCConstructor->CoupleVolumes(
+		coupling = OCConstructor->CoupleVolumes(
 			sipmPhysical, fiberPhysical,
 			edgeLength, couplingWidth, worldPhysical);
 	}
+	if (coupling && couplingPhysical)
+		*couplingPhysical = coupling->GetCoupling_physicalVolume();
 
 	return sipmPhysical;
 }

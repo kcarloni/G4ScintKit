@@ -255,6 +255,17 @@ public:
 	{ return AbsorbedInPhotonDetector; }
 
 	/**
+	 *  Function to increment the number of optical photons that have been absorbed in the photon detector with the given name (the GODDeSS sensitive-volume name, i.e. the manifest SIPM name).
+	 */
+	void IncAbsorbedInPhotonDetectorCount(const G4String& photonDetectorName)
+	{ AbsorbedInPhotonDetectorByName[photonDetectorName]++; }
+	/**
+	 *  @return number of optical photons absorbed per photon detector, keyed by photon detector name (only photon detectors with at least one absorbed photon appear)
+	 */
+	const std::map<G4String, G4int>& GetAbsorbedInPhotonDetectorCountByName() const
+	{ return AbsorbedInPhotonDetectorByName; }
+
+	/**
 	 *  Function to increment the number of scintillation photons that have been absorbed in a photon detector.
 	 */
 	void IncAbsorbedScintiPhotonInPhotonDetectorCount()
@@ -407,7 +418,7 @@ public:
 	 *  Function to removed all saved data.
 	 */
 	void clean()
-	{ ParticleVector.clear(); }
+	{ ParticleVector.clear(); AbsorbedInPhotonDetectorByName.clear(); }
 
 
 
@@ -428,6 +439,7 @@ private:
 	G4int AbsorbedScintiPhotonInPhotonDetector;
 	G4int AbsorbedCerenkovPhotonInPhotonDetector;
 	G4int AbsorbedWLSPhotonInPhotonDetector;
+	std::map<G4String, G4int> AbsorbedInPhotonDetectorByName;
 	G4int AbsorbedInScinti;
 	G4int AbsorbedScintiPhotonInScinti;
 	G4int AbsorbedCerenkovPhotonInScinti;

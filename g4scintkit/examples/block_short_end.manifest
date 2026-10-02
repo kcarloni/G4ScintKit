@@ -1,0 +1,9 @@
+# G4ScintKit geometry manifest
+# units: Geant4 internal (mm, radian)
+# SCINT/FIBER/WRAP/SIPM lines, in file order, are the placement order
+# material paths are relative to the GODDESS package root ($GODDESS)
+SETUP block_short_end
+SCINT name=block g4name= dims=100,10,200 pos=0,0,0 rot=1,0,0,0,1,0,0,0,1 mother=world material=source/MaterialProperties/Scintillator/Eljen_EJ-200.properties sensitive=1
+SIPM name=sipm ref_volume=block face_dir=0,0,-1 rel_pos=0,0,100.25 edge_length=6 fiber=block coupling_normal=0,0,1 coupling_pos=0,0,0.3775 coupling_width=0.25 fiber_is_base=0
+WRAP scint=block g4name= material=source/MaterialProperties/Scintillator/Wrapping_Tyvek.properties cut=
+CASING module_half_x=0 module_min_y=0 module_max_y=0 module_half_z=0 aluminum_thickness=0 lead_thickness=0 num_bars=0 bar_width=0 scinti_z=0

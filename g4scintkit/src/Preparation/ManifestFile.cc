@@ -47,6 +47,13 @@ namespace
 		return s;
 	}
 
+	std::string numListStr(const std::vector<G4double>& xs)
+	{
+		std::string s;
+		for (size_t i = 0; i < xs.size(); ++i) { if (i) s += ","; s += numStr(xs[i]); }
+		return s;
+	}
+
 	// The flat key=value format is space-delimited, so a value must not contain
 	// a space. Filesystem paths are the realistic risk; fail fast rather than
 	// emit a line that Read() cannot parse back.
@@ -113,6 +120,15 @@ namespace
 		while (std::getline(ss, tok, ',') && i < 9) out[i++] = std::strtod(tok.c_str(), 0);
 	}
 
+	std::vector<G4double> numListOf(const std::string& s)
+	{
+		std::vector<G4double> out;
+		std::stringstream ss(s);
+		std::string tok;
+		while (std::getline(ss, tok, ',')) if (!tok.empty()) out.push_back(std::strtod(tok.c_str(), 0));
+		return out;
+	}
+
 	std::vector<G4String> listOf(const std::string& s)
 	{
 		std::vector<G4String> out;
@@ -153,8 +169,19 @@ void ManifestFile::Write(const GeometryManifest& m, const G4String& path)
 			  << " rot=" << rotStr(s.rot)
 			  << " mother=" << s.mother
 			  << " material=" << s.material_file
-			  << " sensitive=" << (s.sensitive ? "1" : "0")
-			  << "\n";
+			  << " sensitive=" << (s.sensitive ? "1" : "0");
+			// Optional shape keys: emitted only when set, so box tiles
+			// written without `shape=` stay byte-identical.
+			if (!s.shape.empty()) f << " shape=" << s.shape;
+			if (s.shape == "ring")
+			{
+				f << " rmin=" << numStr(s.rmin)
+				  << " rmax=" << numStr(s.rmax)
+				  << " thickness=" << numStr(s.thickness)
+				  << " flats=" << numListStr(s.flats);
+				if (!std::isnan(s.flat_width)) f << " flat_width=" << numStr(s.flat_width);
+			}
+			f << "\n";
 			break;
 		}
 		case PlacementEntry::FIBER:
@@ -285,6 +312,28 @@ GeometryManifest ManifestFile::Read(const G4String& path)
 			s.mother        = reqStr(kv, "mother");
 			s.material_file = reqStr(kv, "material");
 			s.sensitive     = boolOf(kv, "sensitive");
+			s.shape         = optStr(kv, "shape");
+			if (s.shape == "ring")
+			{
+				s.rmin       = numOf(kv, "rmin");
+				s.rmax       = numOf(kv, "rmax");
+				s.thickness  = numOf(kv, "thickness");
+				s.flats      = numListOf(optStr(kv, "flats"));
+				s.flat_width = optNum(kv, "flat_width");
+			}
+			else if (s.shape.empty() || s.shape == "box")
+			{
+				const char* ringKeys[] = { "rmin", "rmax", "thickness", "flats", "flat_width" };
+				for (size_t k = 0; k < sizeof(ringKeys) / sizeof(ringKeys[0]); ++k)
+					if (kv.count(ringKeys[k]))
+						throw std::runtime_error("manifest: SCINT '" + std::string(s.name)
+						        + "' has ring key '" + ringKeys[k] + "' but is not shape=ring"
+						        + " (line " + std::to_string(lineno) + ")");
+			}
+			else
+				throw std::runtime_error("manifest: SCINT '" + std::string(s.name)
+				        + "' has unknown shape '" + std::string(s.shape)
+				        + "' (expected box or ring; line " + std::to_string(lineno) + ")");
 			m.placements.push_back(PlacementEntry::Scint(s));
 		}
 		else if (type == "FIBER")

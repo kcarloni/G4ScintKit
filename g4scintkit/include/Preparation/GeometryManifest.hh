@@ -38,6 +38,11 @@
 
 
 /// A scintillator tile. Its wrapping (if any) is a separate WrapEntry.
+///
+/// `shape` selects the tile solid: "" or "box" is a box of `dims`; "ring" is an
+/// annulus about the tile's local z axis (rmin, rmax, full `thickness`) with a
+/// flat of chord width `flat_width` cut into the outer rim at each angle in
+/// `flats`. For a ring, `dims` must be its bounding box (2 rmax, 2 rmax, thickness).
 struct ScintEntry
 {
 	G4String       name;            ///< manifest ref-id
@@ -49,8 +54,15 @@ struct ScintEntry
 	G4String       material_file;   ///< scintillator property file
 	G4bool         sensitive;       ///< ConstructASensitiveDetector() is to be called
 
+	G4String              shape;      ///< "" (= box, key not written), "box" or "ring"
+	G4double              rmin;       ///< ring inner radius
+	G4double              rmax;       ///< ring outer radius
+	G4double              thickness;  ///< ring full thickness (along local z)
+	std::vector<G4double> flats;      ///< ring flat angles (radian), may be empty
+	G4double              flat_width; ///< ring flat chord width (NaN = not given)
+
 	ScintEntry()
-	: sensitive(false)
+	: sensitive(false), rmin(NAN), rmax(NAN), thickness(NAN), flat_width(NAN)
 	{
 		rot[0] = 1; rot[1] = 0; rot[2] = 0;
 		rot[3] = 0; rot[4] = 1; rot[5] = 0;
@@ -95,11 +107,14 @@ struct WrapEntry
 	G4String               scint;          ///< ref-id of the scintillator tile to wrap
 	G4String               g4name;         ///< GODDESS SetWrappingName arg ("" = don't call)
 	G4String               material_file;  ///< wrapping property file
-	std::vector<G4String>  cut;            ///< explicit cut-volume candidates (empty = auto-derive from this tile's fibres)
+	std::vector<G4String>  cut;            ///< explicit cut-volume candidates (empty = auto-derive from this tile's fibres and SiPMs)
 };
 
 
-/// A SiPM photon detector plus its optical coupling to a fibre.
+/// A SiPM photon detector plus its optical coupling to the volume it reads out.
+/// `fiber` names that volume: a fibre segment or, for direct readout, a
+/// scintillator tile. Once placed, the SiPM's own volume is addressable by
+/// `name`, and its coupling slab (GODDESS path) by `<name>_coupling`.
 /// `model` (optional, default empty) names a g4sipm SiPM model alias —
 /// when non-empty, the SiPM is constructed via G4SipmModelFactory and the
 /// GODDESS coupling slab is skipped (g4sipm's built-in epoxy window is the
@@ -111,7 +126,7 @@ struct SipmEntry
 	G4ThreeVector  face_dir;        ///< sensitive-face direction
 	G4ThreeVector  rel_pos;         ///< position relative to the reference volume
 	G4double       edge_length;
-	G4String       fiber;           ///< ref-id of the coupled fibre
+	G4String       fiber;           ///< ref-id of the volume read out (fibre or scintillator)
 	G4ThreeVector  coupling_normal;
 	G4ThreeVector  coupling_pos;
 	G4double       coupling_width;

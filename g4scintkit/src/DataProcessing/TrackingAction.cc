@@ -159,6 +159,7 @@ void TrackingAction::PostUserTrackingAction(const G4Track* aTrack)
 
 					// count the optical photons absorbed in SiPMs
 					EventInformation->IncAbsorbedInPhotonDetectorCount();
+					EventInformation->IncAbsorbedInPhotonDetectorCount(nameOfVolumeThatWasHit);
 
 					if(IsScintiPhoton) EventInformation->IncAbsorbedScintiPhotonInPhotonDetectorCount();
 					else if(IsCerenkovPhoton) EventInformation->IncAbsorbedCerenkovPhotonInPhotonDetectorCount();

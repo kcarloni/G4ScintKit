@@ -1,0 +1,12 @@
+# G4ScintKit geometry manifest
+# units: Geant4 internal (mm, radian)
+# SCINT/FIBER/WRAP/SIPM lines, in file order, are the placement order
+# material paths are relative to the GODDESS package root ($GODDESS)
+SETUP ring_4sipm
+SCINT name=ring g4name= dims=400,400,10 pos=0,0,0 rot=1,0,0,0,0,1,0,-1,0 mother=world material=source/MaterialProperties/Scintillator/Eljen_EJ-200.properties sensitive=1 shape=ring rmin=100 rmax=200 thickness=10 flats=0,1.5707963267948966,3.1415926535897931,4.7123889803846897 flat_width=8
+SIPM name=sipm_0 ref_volume=ring face_dir=-1,0,0 rel_pos=200.2099959991998,0,0 edge_length=6 fiber=ring coupling_normal=0,0,1 coupling_pos=0,0,0.3775 coupling_width=0.25 fiber_is_base=0
+SIPM name=sipm_1 ref_volume=ring face_dir=0,-1,0 rel_pos=0,200.2099959991998,0 edge_length=6 fiber=ring coupling_normal=0,0,1 coupling_pos=0,0,0.3775 coupling_width=0.25 fiber_is_base=0
+SIPM name=sipm_2 ref_volume=ring face_dir=1,0,0 rel_pos=-200.2099959991998,0,0 edge_length=6 fiber=ring coupling_normal=0,0,1 coupling_pos=0,0,0.3775 coupling_width=0.25 fiber_is_base=0
+SIPM name=sipm_3 ref_volume=ring face_dir=0,1,0 rel_pos=0,-200.2099959991998,0 edge_length=6 fiber=ring coupling_normal=0,0,1 coupling_pos=0,0,0.3775 coupling_width=0.25 fiber_is_base=0
+WRAP scint=ring g4name= material=source/MaterialProperties/Scintillator/Wrapping_Tyvek.properties cut=
+CASING module_half_x=0 module_min_y=0 module_max_y=0 module_half_z=0 aluminum_thickness=0 lead_thickness=0 num_bars=0 bar_width=0 scinti_z=0

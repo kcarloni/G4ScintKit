@@ -45,6 +45,10 @@ void HDF5Writer::clearAll()
 	OP_NAbsSipm.clear();
 	OP_NAbsScinti.clear();
 
+	SC_EventId.clear();
+	SC_SipmName.clear();
+	SC_NAbsorbed.clear();
+
 	SH_EventId.clear();
 	SH_NHits.clear();
 	SH_FirstTime.clear();
@@ -128,6 +132,16 @@ void HDF5Writer::addOpticalPhotonSummary(
 	OP_NAbsScinti.push_back(n_absorbed_scinti);
 }
 
+void HDF5Writer::addSipmCount(
+	int event_id,
+	const std::string& sipm_name,
+	int n_absorbed)
+{
+	SC_EventId.push_back(event_id);
+	SC_SipmName.push_back(sipm_name);
+	SC_NAbsorbed.push_back(n_absorbed);
+}
+
 void HDF5Writer::addSipmHitSummary(
 	int event_id,
 	int n_hits,
@@ -176,6 +190,7 @@ void HDF5Writer::writeDatasets()
 {
 	// Skip if no data was accumulated (e.g. from a zero-event init run)
 	if (IN_EventId.empty() && PH_EventId.empty() && OP_EventId.empty()
+	    && SC_EventId.empty()
 	    && SH_EventId.empty() && DS_EventId.empty() && VT_EventId.empty())
 		return;
 
@@ -250,6 +265,15 @@ void HDF5Writer::writeDatasets()
 		writeDoubleDataset(grp, "t_max_ns", VT_TMax);
 		writeDoubleDataset(grp, "time_bin_width_ns", VT_TimeBinWidth);
 		write2DDoubleDataset(grp, "voltages_V", VT_Voltages);
+	}
+
+	// --- sipm_counts (1 row per event and SiPM, long format) ---
+	// Written last so the creation order of the pre-existing groups is unchanged.
+	if (!SC_EventId.empty()) {
+		H5::Group grp = createOrderedGroup(runGrp, "sipm_counts");
+		writeIntDataset(grp, "g4event_id", SC_EventId);
+		writeStringDataset(grp, "sipm_name", SC_SipmName);
+		writeIntDataset(grp, "n_absorbed", SC_NAbsorbed);
 	}
 
 }
