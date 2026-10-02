@@ -210,6 +210,8 @@ void ManifestFile::Write(const GeometryManifest& m, const G4String& path)
 				f << " start_refl=" << numStr(fb.start_reflectivity);
 			if (!std::isnan(fb.glue_thickness))
 				f << " glue_thickness=" << numStr(fb.glue_thickness);
+			if (!std::isnan(fb.diameter))
+				f << " diameter=" << numStr(fb.diameter);
 			f << " end_refl=" << numStr(fb.end_reflectivity)
 			  << " loop_id=" << fb.loop_id
 			  << "\n";
@@ -347,6 +349,7 @@ GeometryManifest ManifestFile::Read(const G4String& path)
 			fb.bend_angle       = numOf(kv, "bend_angle");
 			fb.bend_axis        = vecOf(kv, "bend_axis");
 			fb.material_file    = reqStr(kv, "material");
+			fb.diameter         = optNum(kv, "diameter");
 			fb.reference        = optStr(kv, "reference");
 			fb.glued            = boolOf(kv, "glued");
 			fb.glue_file        = optStr(kv, "glue_file");

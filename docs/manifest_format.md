@@ -86,6 +86,7 @@ A routed fibre is many `FIBER` lines sharing a `loop_id`, each `straight` or
 | `start`, `end` | Endpoints, in `mother`'s frame |
 | `bend_angle`, `bend_axis` | Radians and axis; both zero for `straight` |
 | `material`, `glue_file` | `.properties` files; `glue_file` may be empty |
+| `diameter` | Optional. Full fibre width in mm — the diameter of a `round` fibre, the edge length of a `quadratic` one — overriding the `material` file's `radius` / `edge_length` (cladding/coating thicknesses are relative, so they scale with it). Absent or `nan` = use the file. Written only when set, after `glue_thickness`, so older manifests parse unchanged |
 | `glued`, `glue_profile` | `1`/`0`, and `round` or `square` |
 | `reference` | Optional reference volume name |
 | `start_refl`, `end_refl` | End reflectivities. `nan` = don't call the setter. `start_refl` may be omitted entirely |

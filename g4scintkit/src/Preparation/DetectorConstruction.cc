@@ -178,6 +178,10 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 			// material, so the manifest may override the glue file's d_layer.
 			if (f.glued && !std::isnan(f.glue_thickness))
 				FConstructor->SetEmbedmentThickness(f.glue_thickness);
+			// Likewise the fibre size is a geometry choice: the manifest may
+			// override the property file's radius / edge_length.
+			if (!std::isnan(f.diameter))
+				FConstructor->SetFibreWidth(f.diameter);
 			if (!f.reference.empty())
 				FConstructor->SetFibreReferenceVolume(lookupVolume(physicalOf, f.reference));
 			if (!std::isnan(f.start_reflectivity))
@@ -195,6 +199,14 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 				fibre = FConstructor->ConstructFibre(
 					ManifestFile::ResolveMaterialPath(f.material_file), mother,
 					f.start, f.end);
+
+			if (!std::isnan(f.diameter))
+				G4cout << "DetectorConstruction: fibre " << f.name
+				       << " diameter override " << f.diameter / CLHEP::mm << " mm -> "
+				       << (fibre->IsFibreRound()
+				           ? "radius " + std::to_string(fibre->GetFibreRadius() / CLHEP::mm)
+				           : "edge length " + std::to_string(fibre->GetFibreEdgeLength() / CLHEP::mm))
+				       << " mm" << G4endl;
 
 			physicalOf[f.name] = fibre->GetOutermostVolumeOutsideMother_physicalVolume();
 			break;

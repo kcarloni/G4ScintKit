@@ -119,6 +119,7 @@ physical fibre that bends is several entries chained end to end.
 | `mother` | volume the fibre is *placed into and clipped against*; `"world"` or an earlier scintillator |
 | `reference` | optional; if set, an earlier scintillator — **only re-frames `start`/`stop`**, does not change placement |
 | `bend_angle`, `bend_axis` | bent only — angle in radian, axis a 3-vector |
+| `diameter` | full fibre width in mm (diameter, or edge length if quadratic); `NaN` = from the material file. Builders take `diameter=` (`nothing` = from the file); `fiber_cross_section(file; diameter)` gives the effective width |
 | `glued` | if `true`, an optical-cement sheath is built around it |
 | `glue_profile` | cement cross-section, e.g. `"round"` |
 | `end_reflectivity` | `NaN` = not set; a value sets a reflective fibre end |

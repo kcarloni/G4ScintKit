@@ -82,6 +82,7 @@ struct FiberEntry
 	G4double       bend_angle;      ///< bending delta angle (bent only)
 	G4ThreeVector  bend_axis;       ///< bending axis (bent only)
 	G4String       material_file;   ///< fibre property file
+	G4double       diameter;        ///< full fibre width (round: diameter, quadratic: edge length), overrides the property file (NaN = use the file)
 
 	G4String       reference;       ///< SetFibreReferenceVolume ref-id ("" = not called)
 	G4bool         glued;           ///< SetFibreGlued() is to be called
@@ -95,7 +96,7 @@ struct FiberEntry
 
 	FiberEntry()
 	: kind("straight"), bend_angle(0.), bend_axis(G4ThreeVector(0, 0, 0)),
-	  glued(false), glue_thickness(NAN), start_reflectivity(NAN),
+	  diameter(NAN), glued(false), glue_thickness(NAN), start_reflectivity(NAN),
 	  end_reflectivity(NAN), loop_id(-1)
 	{}
 };
