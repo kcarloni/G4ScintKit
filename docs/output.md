@@ -70,11 +70,21 @@ The last three tables are written only in some runs:
 - **`sipm_trace.trace`** is a two-dimensional dataset, one row per table row,
   holding the SiPM's output in photoelectrons with the baseline subtracted: one
   fully recharged cell's pulse peaks near 1. Each trace is a window of up to
-  512 samples that starts 100 ns before the rising edge of the trace's largest
-  pulse; `t_min_ns` and `time_bin_width_ns` give its time axis. Rows shorter
+  512 ns (`--tracelength`) that starts 100 ns (`--tracepre`) before the rising
+  edge of the trace's largest pulse; `t_min_ns` and `time_bin_width_ns` give its time axis. Rows shorter
   than the longest are zero-padded. Converting a trace to current needs the
   SiPM model's gain at its overvoltage, which `sipm_current` in G4ScintKit.jl
   supplies.
+- **The trace is the SiPM's own output, with no readout.** For the
+  `.properties` models, each fired cell adds a pulse whose fall time is the
+  microcell recharge time, and the low-pass formed by the SiPM's terminal
+  capacitance and the load that reads it out is not included. A measured
+  waveform includes that low-pass, so add it before comparing the two:
+  `sipm_readout` in G4ScintKit.jl does so for a resistive load. A circuit
+  simulation that models the SiPM's capacitance itself should take the trace as
+  it is. The built-in models keep upstream G4SiPM's pulse shapes, which were
+  fitted to oscilloscope traces and may already include the readout they were
+  measured with.
 
 ## Format version
 

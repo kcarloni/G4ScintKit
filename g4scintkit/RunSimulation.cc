@@ -42,6 +42,7 @@ void ParseCommandLine(int argc, char** argv);
 G4bool getBooleanOption(int arg, char** argv, G4String programParameterString, G4bool & variable, G4String coutString = "");
 G4bool getStringlikeOption(int & arg, char** argv, G4String programParameterString, G4String & variable, G4String coutStringFragment);
 G4bool getIntegerOption(int & arg, char** argv, G4String programParameterString, G4int & variable, G4String coutStringFragment);
+G4bool getDoubleOption(int & arg, char** argv, G4String programParameterString, G4double & variable, G4String coutStringFragment);
 void ParseInitFile(G4String initFile);
 
 G4bool applyChecked(G4UImanager* UI, const G4String& command);
@@ -74,6 +75,8 @@ G4int RunID;
 G4int Seed;
 G4bool Quiet;
 G4String ManifestFile;
+G4double TraceLengthNs;
+G4double TracePreTriggerNs;
 
 
 
@@ -102,6 +105,8 @@ int main(int argc, char** argv)
 	Seed = -1;
 	Quiet = false;
 	ManifestFile = "";
+	TraceLengthNs = 512.;
+	TracePreTriggerNs = 100.;
 
 	ParseCommandLine(argc, argv);
 
@@ -110,6 +115,13 @@ int main(int argc, char** argv)
 	if(WriteSipmPhotons && DontTrackOpticalPhotons)
 		G4cerr << G4endl << "WARNING: --writeSipmPhotons is set together with --noOpticalPhotonTracking: no optical photons"
 		       << " reach the SiPMs, so the sipm_photons group will be written with zero rows." << G4endl << G4endl;
+
+	if(!(TraceLengthNs > 0.) || !(TracePreTriggerNs >= 0.) || !(TracePreTriggerNs < TraceLengthNs))
+	{
+		G4cerr << G4endl << "--traceLength must be positive and --tracePreTrigger must lie in [0, traceLength); got "
+		       << TraceLengthNs << " ns and " << TracePreTriggerNs << " ns." << G4endl << G4endl;
+		return 1;
+	}
 
 	// get environment variable "SIMDIR":
 	G4String simDir = "";
@@ -181,6 +193,8 @@ int main(int argc, char** argv)
 	simulationMessenger->SetTrackPhotons(!DontTrackOpticalPhotons);
 	simulationMessenger->SetWriteSipmPhotons(WriteSipmPhotons);
 	simulationMessenger->SetQuiet(Quiet);
+	simulationMessenger->SetTraceLength(TraceLengthNs * CLHEP::ns);
+	simulationMessenger->SetTracePreTrigger(TracePreTriggerNs * CLHEP::ns);
 
 	// compose the HDF5 output file name
 	G4String h5OutFile = assembleOutputFileName(OutDir + dataSubOutDir, "g4sim.h5", Phrase);
@@ -496,6 +510,8 @@ void ParseCommandLine(int argc, char** argv)
 			if(getIntegerOption(arg, argv, "--runID", RunID, "run ID")) continue;
 			if(getIntegerOption(arg, argv, "--seed", Seed, "random seed")) continue;
 			if(getBooleanOption(arg, argv, "--quiet", Quiet, "Suppressing per-event console output.")) continue;
+			if(getDoubleOption(arg, argv, "--traceLength", TraceLengthNs, "SiPM trace length")) continue;
+			if(getDoubleOption(arg, argv, "--tracePreTrigger", TracePreTriggerNs, "SiPM trace pre-trigger time")) continue;
 			G4cout << "Unknown option: " << argv[arg] << G4endl;
 			Usage();
 			exit(-1);
@@ -564,28 +580,25 @@ G4bool getIntegerOption(int & arg, char** argv, G4String programParameterString,
 }
 
 
-// G4bool getDoubleOption(int & arg, char** argv,
-//                        G4String programParameterString,
-//                        G4double & variable,
-//                        G4String coutStringFragment)
-// {
-//     if (strcmp(argv[arg], programParameterString.c_str()) == 0)
-//     {
-//         if (argv[arg+1] && (argv[arg+1])[0] != '-')
-//         {
-//             variable = atof(argv[arg+1]);
-//             arg++;
+G4bool getDoubleOption(int & arg, char** argv, G4String programParameterString, G4double & variable, G4String coutStringFragment)
+{
+	if(strcmp(argv[arg], programParameterString.c_str()) == 0)
+	{
+		if(argv[arg+1] && (argv[arg+1])[0] != '-')
+		{
+			variable = atof(argv[arg+1]);
+			arg++;
 
-//             return true;
-//         }
+			return true;
+		}
 
-//         G4cout << "No " << coutStringFragment << " specified!" << G4endl;
-//         Usage();
-//         exit(-1);
-//     }
+		G4cout << "No " << coutStringFragment << " specified!" << G4endl;
+		Usage();
+		exit(-1);
+	}
 
-//     return false;
-// }
+	return false;
+}
 
 
 void ParseInitFile(G4String initFile)
@@ -681,7 +694,9 @@ void Help()
 	G4cout << "                                              relative to $GODDESS, which is how a manifest stays portable between machines."              << G4endl;
 	G4cout << "            --runID <number>                : Run ID stamped into the HDF5 output. Default is: \"0\""                                      << G4endl;
 	G4cout << "            --seed <number>                 : Random-number seed, for reproducible runs."                                                  << G4endl;
-	G4cout << "            --quiet <true|false>            : Suppress per-event console output. Default is: \"false\""                                    << G4endl << G4endl;
+	G4cout << "            --quiet <true|false>            : Suppress per-event console output. Default is: \"false\""                                    << G4endl;
+	G4cout << "            --traceLength <ns>              : Length of each SiPM trace written to HDF5 group sipm_trace. Default is: \"512\""            << G4endl;
+	G4cout << "            --tracePreTrigger <ns>          : How long before the trace's rising edge its window starts. Default is: \"100\""             << G4endl << G4endl;
 	G4cout << "=========================================================================================================================================" << G4endl << G4endl;
 }
 

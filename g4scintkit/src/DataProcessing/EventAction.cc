@@ -432,8 +432,9 @@ void EventAction::processEventData(const G4Event* theEvent)
 				h5Writer->addDigiSummary(EventID, sipmName, nPhoton, nThermal, nCrosstalk, nAfterpulse);
 			}
 
-			// Trace: a fixed 512-sample window starting 100 ns before the 10 % rising
-			// edge, written in photoelectrons. G4SiPM builds every trace as a baseline
+			// Trace: a window of --traceLength (default 512 ns) starting
+			// --tracePreTrigger (default 100 ns) before the 10 % rising edge,
+			// written in photoelectrons. G4SiPM builds every trace as a baseline
 			// v0 plus `amplitude` per fully recharged cell, so (v - v0) / amplitude is
 			// photoelectrons whatever unit the model's amplitude carries.
 			auto* traceColl = dynamic_cast<const G4SipmVoltageTraceDigiCollection*>(
@@ -442,13 +443,14 @@ void EventAction::processEventData(const G4Event* theEvent)
 			const G4SipmVoltageTraceModel* traceModel = sipm->getModel()->getVoltageTraceModel();
 			const double v0 = traceModel->getV0();
 			const double amplitude = traceModel->getAmplitude();
-			constexpr int kTraceSamples = 512;
-			constexpr double kPreTriggerNs = 100.0;
+			const double traceLength = Messenger->GetTraceLength();
+			const double tracePreTrigger = Messenger->GetTracePreTrigger();
 
 			for (int j = 0; j < (int)traceColl->GetSize(); ++j)
 			{
 				G4SipmVoltageTraceDigi* trace = (*traceColl)[j];
 				double binWidth = trace->getTimeBinWidth();
+				const int kTraceSamples = std::max(1, (int)std::lround(traceLength / binWidth));
 				std::vector<double> fullTrace = trace->getContainer();
 				int fullSize = (int)fullTrace.size();
 
@@ -476,7 +478,7 @@ void EventAction::processEventData(const G4Event* theEvent)
 				}
 
 				// Start the window 100ns before the threshold crossing
-				int preSamples = (int)(kPreTriggerNs * CLHEP::ns / binWidth);
+				int preSamples = (int)std::lround(tracePreTrigger / binWidth);
 				int startIdx = threshIdx - preSamples;
 				if (startIdx < 0) startIdx = 0;
 				if (startIdx + kTraceSamples > fullSize) startIdx = fullSize - kTraceSamples;

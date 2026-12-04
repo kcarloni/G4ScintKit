@@ -9,6 +9,21 @@ The HDF5 output layout has its own integer version, the `format_version`
 attribute on every output file; `HDF5Writer.hh` lists what each one changed.
 `load` reads the current version and the ones before it.
 
+## Unreleased
+
+### Added
+
+- `sipm_readout`: the slower fall a resistive load gives a SiPM's pulses,
+  since the load must also recharge the SiPM's cell capacitance (keyword
+  `C_cells`, by default the datasheet terminal capacitance). Applied to a
+  `sipm_current` trace, it lets a simulated trace be compared with a measured
+  waveform.
+- `sipm_summary` shows the single-cell pulse's rise and fall times
+  (`pulse_rise`, `pulse_fall`).
+- `run.sh --tracelength`, `--tracepre`: the SiPM trace window's length and
+  pre-trigger time, in ns, which were fixed at 512 and 100. G4ScintKit.jl
+  passes them through, as in `run_simulation(spec; tracelength = 1u"μs")`.
+
 ## 0.2.0 — 2026-12-04
 
 ### Breaking

@@ -12,6 +12,7 @@
 #include <G4UIdirectory.hh>
 #include <G4UIcmdWithABool.hh>
 #include <G4UIcmdWithAString.hh>
+#include <G4SystemOfUnits.hh>
 #include <UserRunInformation.hh>
 #include <HDF5Writer.hh>
 
@@ -47,6 +48,8 @@ public:
 	, CurrentRunId(-1)
 	, CurrentCsvEventId(-1)
 	, Quiet(false)
+	, TraceLength(512. * CLHEP::ns)
+	, TracePreTrigger(100. * CLHEP::ns)
 	, GPSFile("inj.dat")
 	, DataFile("events.dat")
 	, ControlFile("control.dat")
@@ -108,6 +111,8 @@ private:
 	G4int CurrentRunId;
 	G4int CurrentCsvEventId;
 	G4bool Quiet;
+	G4double TraceLength;
+	G4double TracePreTrigger;
 	G4String GPSFile;
 	G4String DataFile;
 	G4String ControlFile;
@@ -198,6 +203,28 @@ public:
 	{ Quiet = quiet; }
 	G4bool GetQuiet() const
 	{ return Quiet; }
+
+	/**
+	 *  Set the length of the SiPM trace window written to the HDF5 output.
+	 */
+	void SetTraceLength(G4double traceLength)
+	{ TraceLength = traceLength; }
+	/**
+	 *  @return length of the SiPM trace window written to the HDF5 output
+	 */
+	G4double GetTraceLength() const
+	{ return TraceLength; }
+
+	/**
+	 *  Set how long before the rising edge the SiPM trace window starts.
+	 */
+	void SetTracePreTrigger(G4double tracePreTrigger)
+	{ TracePreTrigger = tracePreTrigger; }
+	/**
+	 *  @return how long before the rising edge the SiPM trace window starts
+	 */
+	G4double GetTracePreTrigger() const
+	{ return TracePreTrigger; }
 
 	/**
 	 *  Set path to the file containing the particle source's settings.

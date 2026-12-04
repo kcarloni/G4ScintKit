@@ -54,6 +54,12 @@ Run settings:
   --filenamephrase <s>      Phrase inserted into the HDF5 filename.
   --quiet true|false        Suppress per-event console output (default: false).
 
+SiPM traces (g4sipm SiPMs, HDF5 group sipm_trace):
+  --tracelength <ns>        Length of each trace window, in ns; "1000" and
+                            "1000 ns" both work (default: 512).
+  --tracepre <ns>           How long before the trace's rising edge the window
+                            starts, in ns (default: 100).
+
 Injection (General Particle Source):
   --injparticle <name>      e.g. "mu-", "e-", "gamma" (default: "mu-").
   --injenergy <"E unit">    e.g. "3 GeV" (default: "3 GeV"). The value has a
@@ -93,6 +99,8 @@ Seed="12345"
 Quiet="false"
 NoScintillation="false"
 DryRun="false"
+TraceLength=""
+TracePre=""
 
 Inj_Particle="mu-"
 Inj_Energy="3 GeV"
@@ -152,6 +160,8 @@ while [[ $# -gt 0 ]]; do
         --seed)         Seed="$2"; shift 2 ;;
         --quiet)        Quiet="$2"; shift 2 ;;
         --noscintillation) NoScintillation="$2"; shift 2 ;;
+        --tracelength)  TraceLength="$2"; shift 2 ;;
+        --tracepre)     TracePre="$2"; shift 2 ;;
         #
         *)              echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -179,6 +189,16 @@ die() { echo "Error: $*" >&2; echo "       (run with --help for usage)" >&2; exi
 # The process switches live in the GPS macro, which a particle-list run never executes.
 [ -z "$ParticleListFile" ] || ! $NoScintillation \
     || die "--noscintillation works only with the GPS source, not with --particlelist"
+
+# Trace times are in ns: a bare number, or a number followed by "ns" (as
+# G4ScintKit.jl writes them). Strip the unit and check what remains.
+ns_value() {
+    local v="${2% ns}"; v="${v%ns}"
+    [[ "$v" =~ ^[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$ ]] || die "$1 takes a time in ns, got '$2'"
+    echo "$v"
+}
+[ -z "$TraceLength" ] || TraceLength=$(ns_value --tracelength "$TraceLength")
+[ -z "$TracePre" ]    || TracePre=$(ns_value --tracepre "$TracePre")
 
 # ===== required env vars =====
 : "${BUILDDIR:?BUILDDIR not set — did you source bash_scripts/setup_paths.sh?}"
@@ -273,6 +293,12 @@ echo "will build geometry from manifest: $ManifestFile"
 echo "--manifest $ManifestFile" >> "$InitFile"
 if $Quiet; then
     echo "--quiet" >> "$InitFile"
+fi
+if [ -n "$TraceLength" ]; then
+    echo "--traceLength $TraceLength" >> "$InitFile"
+fi
+if [ -n "$TracePre" ]; then
+    echo "--tracePreTrigger $TracePre" >> "$InitFile"
 fi
 
 # ------ write provenance file -----
