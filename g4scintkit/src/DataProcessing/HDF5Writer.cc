@@ -55,22 +55,25 @@ void HDF5Writer::clearAll()
 	SP_Wavelength.clear();
 
 	SH_EventId.clear();
+	SH_SipmName.clear();
 	SH_NHits.clear();
 	SH_FirstTime.clear();
 	SH_Q10Time.clear();
 	SH_Q90Time.clear();
 
 	DS_EventId.clear();
+	DS_SipmName.clear();
 	DS_NPhoton.clear();
 	DS_NThermal.clear();
 	DS_NCrosstalk.clear();
 	DS_NAfterpulse.clear();
 
-	VT_EventId.clear();
-	VT_TMin.clear();
-	VT_TMax.clear();
-	VT_TimeBinWidth.clear();
-	VT_Voltages.clear();
+	TR_EventId.clear();
+	TR_SipmName.clear();
+	TR_TMin.clear();
+	TR_TMax.clear();
+	TR_TimeBinWidth.clear();
+	TR_Trace.clear();
 }
 
 // ---------- per-event accumulation ----------
@@ -161,12 +164,14 @@ void HDF5Writer::addSipmPhoton(
 
 void HDF5Writer::addSipmHitSummary(
 	int event_id,
+	const std::string& sipm_name,
 	int n_hits,
 	double first_hit_time_ns,
 	double q10_time_ns,
 	double q90_time_ns)
 {
 	SH_EventId.push_back(event_id);
+	SH_SipmName.push_back(sipm_name);
 	SH_NHits.push_back(n_hits);
 	SH_FirstTime.push_back(first_hit_time_ns);
 	SH_Q10Time.push_back(q10_time_ns);
@@ -175,30 +180,34 @@ void HDF5Writer::addSipmHitSummary(
 
 void HDF5Writer::addDigiSummary(
 	int event_id,
+	const std::string& sipm_name,
 	int n_photon,
 	int n_thermal,
 	int n_crosstalk,
 	int n_afterpulse)
 {
 	DS_EventId.push_back(event_id);
+	DS_SipmName.push_back(sipm_name);
 	DS_NPhoton.push_back(n_photon);
 	DS_NThermal.push_back(n_thermal);
 	DS_NCrosstalk.push_back(n_crosstalk);
 	DS_NAfterpulse.push_back(n_afterpulse);
 }
 
-void HDF5Writer::addVoltageTrace(
+void HDF5Writer::addSipmTrace(
 	int event_id,
+	const std::string& sipm_name,
 	double t_min_ns,
 	double t_max_ns,
 	double time_bin_width_ns,
-	const std::vector<double>& voltages)
+	const std::vector<double>& trace_pe)
 {
-	VT_EventId.push_back(event_id);
-	VT_TMin.push_back(t_min_ns);
-	VT_TMax.push_back(t_max_ns);
-	VT_TimeBinWidth.push_back(time_bin_width_ns);
-	VT_Voltages.push_back(voltages);
+	TR_EventId.push_back(event_id);
+	TR_SipmName.push_back(sipm_name);
+	TR_TMin.push_back(t_min_ns);
+	TR_TMax.push_back(t_max_ns);
+	TR_TimeBinWidth.push_back(time_bin_width_ns);
+	TR_Trace.push_back(trace_pe);
 }
 
 // ---------- HDF5 writing ----------
@@ -208,7 +217,7 @@ void HDF5Writer::writeDatasets()
 	// Skip if no data was accumulated (e.g. from a zero-event init run)
 	if (IN_EventId.empty() && PH_EventId.empty() && OP_EventId.empty()
 	    && SC_EventId.empty() && SP_EventId.empty()
-	    && SH_EventId.empty() && DS_EventId.empty() && VT_EventId.empty())
+	    && SH_EventId.empty() && DS_EventId.empty() && TR_EventId.empty())
 		return;
 
 	std::string runGroupName = "g4run_" + std::to_string(RunId);
@@ -254,34 +263,37 @@ void HDF5Writer::writeDatasets()
 		writeIntDataset(grp, "n_absorbed_scinti", OP_NAbsScinti);
 	}
 
-	// --- sipm_hits ---
+	// --- sipm_hits (1 row per event and SiPM) ---
 	if (!SH_EventId.empty()) {
 		H5::Group grp = createOrderedGroup(runGrp, "sipm_hits");
 		writeIntDataset(grp, "g4event_id", SH_EventId);
+		writeStringDataset(grp, "sipm_name", SH_SipmName);
 		writeIntDataset(grp, "n_hits", SH_NHits);
 		writeDoubleDataset(grp, "first_hit_time_ns", SH_FirstTime);
 		writeDoubleDataset(grp, "q10_time_ns", SH_Q10Time);
 		writeDoubleDataset(grp, "q90_time_ns", SH_Q90Time);
 	}
 
-	// --- sipm_digi_summary (G4SiPM only) ---
+	// --- sipm_digi_summary (1 row per event and G4SiPM SiPM) ---
 	if (!DS_EventId.empty()) {
 		H5::Group grp = createOrderedGroup(runGrp, "sipm_digi_summary");
 		writeIntDataset(grp, "g4event_id", DS_EventId);
+		writeStringDataset(grp, "sipm_name", DS_SipmName);
 		writeIntDataset(grp, "n_photon", DS_NPhoton);
 		writeIntDataset(grp, "n_thermal", DS_NThermal);
 		writeIntDataset(grp, "n_crosstalk", DS_NCrosstalk);
 		writeIntDataset(grp, "n_afterpulse", DS_NAfterpulse);
 	}
 
-	// --- sipm_voltage_trace (G4SiPM only) ---
-	if (!VT_EventId.empty()) {
-		H5::Group grp = createOrderedGroup(runGrp, "sipm_voltage_trace");
-		writeIntDataset(grp, "g4event_id", VT_EventId);
-		writeDoubleDataset(grp, "t_min_ns", VT_TMin);
-		writeDoubleDataset(grp, "t_max_ns", VT_TMax);
-		writeDoubleDataset(grp, "time_bin_width_ns", VT_TimeBinWidth);
-		write2DDoubleDataset(grp, "voltages_V", VT_Voltages);
+	// --- sipm_trace (1 row per event and G4SiPM SiPM; trace in photoelectrons) ---
+	if (!TR_EventId.empty()) {
+		H5::Group grp = createOrderedGroup(runGrp, "sipm_trace");
+		writeIntDataset(grp, "g4event_id", TR_EventId);
+		writeStringDataset(grp, "sipm_name", TR_SipmName);
+		writeDoubleDataset(grp, "t_min_ns", TR_TMin);
+		writeDoubleDataset(grp, "t_max_ns", TR_TMax);
+		writeDoubleDataset(grp, "time_bin_width_ns", TR_TimeBinWidth);
+		write2DDoubleDataset(grp, "trace", TR_Trace);
 	}
 
 	// --- sipm_counts (1 row per event and SiPM, long format) ---

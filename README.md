@@ -492,6 +492,13 @@ SimulationOutput with 5 groups:
 `sipm_counts` has one row per event per SiPM (zeros included): `event_id`,
 `sipm_name`, `n_absorbed` (photons absorbed by that SiPM) and `run_id`.
 
+`sipm_hits` also has one row per event per SiPM: `sipm_name`, `n_hits` and the
+first, 10 % and 90 % hit times. For g4sipm SiPMs (a `SIPM` line with a
+`model=`), `sipm_digi_summary` counts each SiPM's photon, thermal, crosstalk and
+afterpulse triggers per event, and `sipm_trace` holds its trace in
+photoelectrons together with the SiPM's `model` and `overvoltage`;
+`sipm_current.(out.sipm_trace)` converts the traces to current.
+
 With `--writesipmphotons true` there is also `sipm_photons`, one row per
 absorbed photon: `event_id`, `sipm_name` (same names as `sipm_counts`), `time`
 (global absorption time, ns), `wavelength` (nm, from λ = hc/E) and `run_id`.

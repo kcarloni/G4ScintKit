@@ -22,6 +22,8 @@
 #include "hit/G4SipmHit.hh"
 #include "digi/G4SipmDigi.hh"
 #include "digi/G4SipmVoltageTraceDigi.hh"
+#include "digi/G4SipmDigitizer.hh"
+#include "G4Sipm.hh"
 #endif
 
 

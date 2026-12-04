@@ -3,7 +3,7 @@
  *
  * Scintillator + SiPM event HDF5 writer.  Accumulates simulation data
  * and writes input, particle_hits, optical_photons, sipm_counts, sipm_photons, sipm_hits,
- * sipm_digi_summary, and sipm_voltage_trace tables.
+ * sipm_digi_summary, and sipm_trace tables.
  * Inherits generic I/O utilities from HDF5TableWriter (in GODDeSS).
  */
 
@@ -72,29 +72,34 @@ public:
 	// (so its presence tells the reader the option was enabled).
 	void setWriteSipmPhotons(bool on) { WriteSipmPhotons = on; }
 
-	// ---- sipm_hits (1 row per event, aggregated) ----
+	// ---- sipm_hits (1 row per event and SiPM, GODDeSS or G4SiPM) ----
 	void addSipmHitSummary(
 		int event_id,
+		const std::string& sipm_name,
 		int n_hits,
 		double first_hit_time_ns,
 		double q10_time_ns,
 		double q90_time_ns);
 
-	// ---- sipm_digi_summary (1 row per event, G4SiPM only) ----
+	// ---- sipm_digi_summary (1 row per event and SiPM, G4SiPM only) ----
 	void addDigiSummary(
 		int event_id,
+		const std::string& sipm_name,
 		int n_photon,
 		int n_thermal,
 		int n_crosstalk,
 		int n_afterpulse);
 
-	// ---- sipm_voltage_trace (1 row per event + 2D voltages, G4SiPM only) ----
-	void addVoltageTrace(
+	// ---- sipm_trace (1 row per event and SiPM, G4SiPM only) ----
+	// trace_pe: baseline-subtracted, in photoelectrons (one fully recharged
+	// cell's pulse has amplitude 1).
+	void addSipmTrace(
 		int event_id,
+		const std::string& sipm_name,
 		double t_min_ns,
 		double t_max_ns,
 		double time_bin_width_ns,
-		const std::vector<double>& voltages);
+		const std::vector<double>& trace_pe);
 
 protected:
 	void writeDatasets() override;
@@ -145,25 +150,28 @@ private:
 	std::vector<double>      SP_Wavelength;
 
 	// --- sipm_hits accumulators ---
-	std::vector<int>    SH_EventId;
+	std::vector<int>         SH_EventId;
+	std::vector<std::string> SH_SipmName;
 	std::vector<int>    SH_NHits;
 	std::vector<double> SH_FirstTime;
 	std::vector<double> SH_Q10Time;
 	std::vector<double> SH_Q90Time;
 
 	// --- sipm_digi_summary accumulators ---
-	std::vector<int> DS_EventId;
+	std::vector<int>         DS_EventId;
+	std::vector<std::string> DS_SipmName;
 	std::vector<int> DS_NPhoton;
 	std::vector<int> DS_NThermal;
 	std::vector<int> DS_NCrosstalk;
 	std::vector<int> DS_NAfterpulse;
 
-	// --- sipm_voltage_trace accumulators ---
-	std::vector<int>    VT_EventId;
-	std::vector<double> VT_TMin;
-	std::vector<double> VT_TMax;
-	std::vector<double> VT_TimeBinWidth;
-	std::vector<std::vector<double>> VT_Voltages;
+	// --- sipm_trace accumulators ---
+	std::vector<int>         TR_EventId;
+	std::vector<std::string> TR_SipmName;
+	std::vector<double>      TR_TMin;
+	std::vector<double>      TR_TMax;
+	std::vector<double>      TR_TimeBinWidth;
+	std::vector<std::vector<double>> TR_Trace;
 };
 
 #endif

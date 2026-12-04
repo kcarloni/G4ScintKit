@@ -701,6 +701,9 @@ G4VPhysicalVolume* DetectorConstruction::ConstructSiPM(
 		       << g4sipmModel->getPhotonDetectionEfficiency(450. * CLHEP::nm) * 100. << " %" << G4endl;
 
 		G4Sipm* g4sipmDev = new G4Sipm(g4sipmModel);
+		// Name it after the manifest SIPM line: EventAction labels its rows in
+		// sipm_hits, sipm_digi_summary and sipm_trace with this name.
+		g4sipmDev->setName(name);
 		G4SipmHousing* housing = new G4SipmHousing(g4sipmDev);
 
 		// Compute absolute world position.

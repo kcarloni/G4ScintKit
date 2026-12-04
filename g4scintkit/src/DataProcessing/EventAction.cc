@@ -93,8 +93,8 @@ void EventAction::processEventData(const G4Event* theEvent)
 	std::map<G4String, G4int> names_secondary;
 	std::map<G4String, G4int> names_processes;
 
-	// --- SiPM hit times for quantile computation ---
-	std::vector<double> sipmHitTimes;
+	// --- SiPM hit times for quantile computation, per SiPM (manifest SIPM name=) ---
+	std::map<std::string, std::vector<double>> sipmHitTimes;
 
 	G4int numParticles = EventInformation->GetNumberOfParticles();
 	for (int iter = 1; iter < numParticles + 1; iter++)
@@ -244,10 +244,11 @@ void EventAction::processEventData(const G4Event* theEvent)
 					RunInformation->SetMinMaxValue_Control_DeltaTimeHitAbsorption_parentSecondary_ns(globalAbsorptionTime / CLHEP::ns - globalHitTime / CLHEP::ns);
 				}
 
-				// Collect SiPM hit times for quantile computation
+				// Collect GODDeSS SiPM hit times for quantile computation
 				if (!std::isnan(globalAbsorptionTime) && GoddessDataStorage->PhotonDetectorWasHit(iter))
 				{
-					sipmHitTimes.push_back(globalAbsorptionTime / CLHEP::ns);
+					sipmHitTimes[std::string(EventInformation->GetAbsorbedIn(iter).c_str())]
+						.push_back(globalAbsorptionTime / CLHEP::ns);
 				}
 			}
 			else
@@ -335,143 +336,169 @@ void EventAction::processEventData(const G4Event* theEvent)
 			                        times[i] / CLHEP::ns, wavelengths[i] / CLHEP::nm);
 	}
 
+	// Every SiPM gets a sipm_hits row per event, zero hits included, as in
+	// sipm_counts.
+	for (const G4String& pdName : GoddessDataStorage->GetPhotonSensitiveDetectorVolumeNames())
+		sipmHitTimes[std::string(pdName.c_str())];
+
 #ifdef USE_G4SIPM
-	// --- G4SiPM hit, digi, and voltage trace data ---
-	// Probe the hit collections unconditionally — the dynamic_cast filters
-	// out non-g4sipm collections, so this is a no-op when no g4sipm housing
-	// was placed during DetectorConstruction.
+	// --- G4SiPM hits, digis and traces ---
+	// The g4sipm SiPMs in the geometry, by name (DetectorConstruction names each
+	// after its manifest SIPM line). Each registers a G4SipmDigitizer pointing
+	// back to it; nothing is found when no g4sipm SiPM was placed.
+	G4DigiManager* digiManager = G4DigiManager::GetDMpointer();
+	std::map<std::string, G4Sipm*> g4sipms;
+	std::map<G4SipmId, std::string> g4sipmNames;
+	{
+		G4DCtable* dcTable = digiManager->GetDCtable();
+		for (int i = 0; i < dcTable->entries(); i++)
+		{
+			auto* digitizer = dynamic_cast<G4SipmDigitizer*>(
+				digiManager->FindDigitizerModule(dcTable->GetDMname(i)));
+			if (digitizer == nullptr || digitizer->getSipm() == nullptr) continue;
+			G4Sipm* sipm = digitizer->getSipm();
+			g4sipms[std::string(sipm->getName().c_str())] = sipm;
+			g4sipmNames[sipm->getId()] = std::string(sipm->getName().c_str());
+		}
+	}
+
 	G4SipmPhotonHitCount = 0;
+	for (const auto& entry : g4sipms) sipmHitTimes[entry.first];
 	{
 		G4HCofThisEvent* hCof = theEvent->GetHCofThisEvent();
 		if (hCof != nullptr) {
 			for (int i = 0; i < hCof->GetCapacity(); ++i) {
-				G4VHitsCollection* hc = hCof->GetHC(i);
-				if (hc == nullptr) continue;
-				if (auto* sipmHitColl = dynamic_cast<G4SipmHitsCollection*>(hc)) {
-					for (size_t k = 0; k < sipmHitColl->GetSize(); ++k) {
-						G4SipmHit* hit = (*sipmHitColl)[k];
-						sipmHitTimes.push_back(hit->getTime() / CLHEP::ns);
-					}
-					G4SipmPhotonHitCount += (G4int)sipmHitColl->GetSize();
+				auto* sipmHitColl = dynamic_cast<G4SipmHitsCollection*>(hCof->GetHC(i));
+				if (sipmHitColl == nullptr) continue;
+				for (size_t k = 0; k < sipmHitColl->GetSize(); ++k) {
+					G4SipmHit* hit = (*sipmHitColl)[k];
+					sipmHitTimes[g4sipmNames[hit->getSipmId()]].push_back(hit->getTime() / CLHEP::ns);
 				}
+				G4SipmPhotonHitCount += (G4int)sipmHitColl->GetSize();
 			}
 		}
 	}
 #endif
 
-	// SiPM hit summary with quantiles
-	std::sort(sipmHitTimes.begin(), sipmHitTimes.end());
-	int nHits = (int)sipmHitTimes.size();
-	double firstTime = nHits > 0 ? sipmHitTimes[0] : NAN;
-	double q10Time = nHits > 0 ? sipmHitTimes[(int)(0.1 * nHits)] : NAN;
-	double q90Time = nHits > 0 ? sipmHitTimes[(int)(0.9 * nHits)] : NAN;
-
-	h5Writer->addSipmHitSummary(EventID, nHits, firstTime, q10Time, q90Time);
+	// SiPM hit summary with quantiles, one row per SiPM (sorted by name)
+	for (auto& entry : sipmHitTimes)
+	{
+		std::vector<double>& times = entry.second;
+		std::sort(times.begin(), times.end());
+		int nHits = (int)times.size();
+		double firstTime = nHits > 0 ? times[0] : NAN;
+		double q10Time = nHits > 0 ? times[(int)(0.1 * nHits)] : NAN;
+		double q90Time = nHits > 0 ? times[(int)(0.9 * nHits)] : NAN;
+		h5Writer->addSipmHitSummary(EventID, entry.first, nHits, firstTime, q10Time, q90Time);
+	}
 
 #ifdef USE_G4SIPM
-	// Probed unconditionally — Digitize() is a no-op when no g4sipm
-	// digitizer modules are registered, and the digi-collection cast below
-	// filters non-g4sipm entries.
 	{
-		// Run all digitizer modules
-		G4DigiManager* digiManager = G4DigiManager::GetDMpointer();
+		// Run all digitizer modules (a no-op when none is registered).
 		G4DCtable* dcTable = digiManager->GetDCtable();
 		for (int i = 0; i < dcTable->entries(); i++) {
-			G4String dmName = dcTable->GetDMname(i);
-			G4VDigitizerModule* dm = digiManager->FindDigitizerModule(dmName);
+			G4VDigitizerModule* dm = digiManager->FindDigitizerModule(dcTable->GetDMname(i));
 			if (dm) {
 				dm->Digitize();
 			}
 		}
 
-		// Process digi collections
-		G4DCofThisEvent* dCof = theEvent->GetDCofThisEvent();
-		if (dCof != nullptr)
+		// The SiPM's digi or trace collection for this event, or nullptr.
+		auto collection = [digiManager](const G4String& name) -> const G4VDigiCollection* {
+			G4int id = digiManager->GetDigiCollectionID(name);
+			return id >= 0 ? digiManager->GetDigiCollection(id) : nullptr;
+		};
+
+		for (const auto& entry : g4sipms)
 		{
-			for (int i = 0; i < dCof->GetCapacity(); ++i)
+			const std::string& sipmName = entry.first;
+			G4Sipm* sipm = entry.second;
+
+			// Digi summary: count triggers by type
+			if (auto* digiColl = dynamic_cast<const G4SipmDigiCollection*>(collection(sipm->getDigiCollectionName())))
 			{
-				G4VDigiCollection* dc = dCof->GetDC(i);
-				if (dc == nullptr) continue;
-
-				// Digi summary: count triggers by type
-				if (auto* digiColl = dynamic_cast<G4SipmDigiCollection*>(dc))
+				int nPhoton = 0, nThermal = 0, nCrosstalk = 0, nAfterpulse = 0;
+				for (int j = 0; j < (int)digiColl->GetSize(); ++j)
 				{
-					int nPhoton = 0, nThermal = 0, nCrosstalk = 0, nAfterpulse = 0;
-					for (int j = 0; j < (int)digiColl->GetSize(); ++j)
-					{
-						G4SipmDigi* digi = (*digiColl)[j];
-						switch (digi->getType()) {
-							case PHOTON:     nPhoton++;     break;
-							case THERMAL:    nThermal++;    break;
-							case CROSSTALK:  nCrosstalk++;  break;
-							case AFTERPULSE: nAfterpulse++; break;
-							default: break;
-						}
-					}
-					h5Writer->addDigiSummary(EventID, nPhoton, nThermal, nCrosstalk, nAfterpulse);
-				}
-
-				// Voltage trace: extract a fixed 512-sample window starting 100ns before the 10% rising edge
-				if (auto* traceColl = dynamic_cast<G4SipmVoltageTraceDigiCollection*>(dc))
-				{
-					constexpr int kTraceSamples = 512;
-					constexpr double kPreTriggerNs = 100.0;
-
-					for (int j = 0; j < (int)traceColl->GetSize(); ++j)
-					{
-						G4SipmVoltageTraceDigi* trace = (*traceColl)[j];
-						double binWidth = trace->getTimeBinWidth();
-						std::vector<double> fullTrace = trace->getContainer();
-						int fullSize = (int)fullTrace.size();
-
-						// Find the peak, then scan backwards to find the 10% rising edge
-						auto peakIt = std::max_element(fullTrace.begin(), fullTrace.end());
-						int peakIdx = (int)std::distance(fullTrace.begin(), peakIt);
-						double peakV = *peakIt;
-
-						// Estimate baseline from a quiet region (first 100 samples, before any signal)
-						double baselineV = 0.0;
-						int nBaseline = std::min(100, fullSize);
-						for (int k = 0; k < nBaseline; k++) baselineV += fullTrace[k];
-						baselineV /= nBaseline;
-
-						double threshold10 = baselineV + 0.1 * (peakV - baselineV);
-
-						// Scan backwards from peak to find where trace drops below 10% threshold
-						int threshIdx = peakIdx;
-						for (int k = peakIdx; k >= 0; k--) {
-							if (fullTrace[k] < threshold10) {
-								threshIdx = k + 1;
-								break;
-							}
-							if (k == 0) threshIdx = 0;
-						}
-
-						// Start the window 100ns before the threshold crossing
-						int preSamples = (int)(kPreTriggerNs * CLHEP::ns / binWidth);
-						int startIdx = threshIdx - preSamples;
-						if (startIdx < 0) startIdx = 0;
-						if (startIdx + kTraceSamples > fullSize) startIdx = fullSize - kTraceSamples;
-						if (startIdx < 0) startIdx = 0;
-
-						int nSamples = std::min(kTraceSamples, fullSize - startIdx);
-						std::vector<double> cropped(nSamples);
-						for (int k = 0; k < nSamples; k++) {
-							cropped[k] = fullTrace[startIdx + k] / CLHEP::volt;
-						}
-
-						double windowTMin = trace->time(startIdx) / CLHEP::ns;
-						double windowTMax = trace->time(startIdx + nSamples - 1) / CLHEP::ns;
-
-						h5Writer->addVoltageTrace(
-							EventID,
-							windowTMin,
-							windowTMax,
-							binWidth / CLHEP::ns,
-							cropped
-						);
+					G4SipmDigi* digi = (*digiColl)[j];
+					switch (digi->getType()) {
+						case PHOTON:     nPhoton++;     break;
+						case THERMAL:    nThermal++;    break;
+						case CROSSTALK:  nCrosstalk++;  break;
+						case AFTERPULSE: nAfterpulse++; break;
+						default: break;
 					}
 				}
+				h5Writer->addDigiSummary(EventID, sipmName, nPhoton, nThermal, nCrosstalk, nAfterpulse);
+			}
+
+			// Trace: a fixed 512-sample window starting 100 ns before the 10 % rising
+			// edge, written in photoelectrons. G4SiPM builds every trace as a baseline
+			// v0 plus `amplitude` per fully recharged cell, so (v - v0) / amplitude is
+			// photoelectrons whatever unit the model's amplitude carries.
+			auto* traceColl = dynamic_cast<const G4SipmVoltageTraceDigiCollection*>(
+				collection(sipm->getVoltageTraceDigiCollectionName()));
+			if (traceColl == nullptr) continue;
+			const G4SipmVoltageTraceModel* traceModel = sipm->getModel()->getVoltageTraceModel();
+			const double v0 = traceModel->getV0();
+			const double amplitude = traceModel->getAmplitude();
+			constexpr int kTraceSamples = 512;
+			constexpr double kPreTriggerNs = 100.0;
+
+			for (int j = 0; j < (int)traceColl->GetSize(); ++j)
+			{
+				G4SipmVoltageTraceDigi* trace = (*traceColl)[j];
+				double binWidth = trace->getTimeBinWidth();
+				std::vector<double> fullTrace = trace->getContainer();
+				int fullSize = (int)fullTrace.size();
+
+				// Find the peak, then scan backwards to find the 10% rising edge
+				auto peakIt = std::max_element(fullTrace.begin(), fullTrace.end());
+				int peakIdx = (int)std::distance(fullTrace.begin(), peakIt);
+				double peakV = *peakIt;
+
+				// Estimate baseline from a quiet region (first 100 samples, before any signal)
+				double baselineV = 0.0;
+				int nBaseline = std::min(100, fullSize);
+				for (int k = 0; k < nBaseline; k++) baselineV += fullTrace[k];
+				baselineV /= nBaseline;
+
+				double threshold10 = baselineV + 0.1 * (peakV - baselineV);
+
+				// Scan backwards from peak to find where trace drops below 10% threshold
+				int threshIdx = peakIdx;
+				for (int k = peakIdx; k >= 0; k--) {
+					if (fullTrace[k] < threshold10) {
+						threshIdx = k + 1;
+						break;
+					}
+					if (k == 0) threshIdx = 0;
+				}
+
+				// Start the window 100ns before the threshold crossing
+				int preSamples = (int)(kPreTriggerNs * CLHEP::ns / binWidth);
+				int startIdx = threshIdx - preSamples;
+				if (startIdx < 0) startIdx = 0;
+				if (startIdx + kTraceSamples > fullSize) startIdx = fullSize - kTraceSamples;
+				if (startIdx < 0) startIdx = 0;
+
+				int nSamples = std::min(kTraceSamples, fullSize - startIdx);
+				std::vector<double> cropped(nSamples);
+				for (int k = 0; k < nSamples; k++) {
+					cropped[k] = (fullTrace[startIdx + k] - v0) / amplitude;
+				}
+
+				double windowTMin = trace->time(startIdx) / CLHEP::ns;
+				double windowTMax = trace->time(startIdx + nSamples - 1) / CLHEP::ns;
+
+				h5Writer->addSipmTrace(
+					EventID,
+					sipmName,
+					windowTMin,
+					windowTMax,
+					binWidth / CLHEP::ns,
+					cropped
+				);
 			}
 		}
 	}
