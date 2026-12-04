@@ -50,6 +50,10 @@ namespace ManifestFile
 	/// unset. Call this at the point of use, never when parsing, so that the
 	/// stored manifest values stay verbatim.
 	G4String ResolveMaterialPath(const G4String& path);
+
+	/// The same for a SIPM line's `model_file`, resolved against $G4SIPM (the
+	/// g4sipm checkout, e.g. sample/resources/<model>.properties).
+	G4String ResolveSipmModelPath(const G4String& path);
 }
 
 #endif // MANIFESTFILE_HH_

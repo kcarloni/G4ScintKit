@@ -101,6 +101,9 @@ private:
 	//     interface and no external coupling slab is built;
 	//   - empty `model` falls back to the GODDESS G4PhotonDetector + a
 	//     coupling slab built by OCConstructor.
+	// A non-empty `modelFile` builds the g4sipm model from that .properties
+	// file instead of from the built-in alias (`model` is then only a label).
+	// A non-NaN `overvoltage` sets the bias to breakdown + overvoltage.
 	G4VPhysicalVolume* ConstructSiPM(
 		const G4String& name,
 		G4VPhysicalVolume* refVolume,
@@ -114,6 +117,8 @@ private:
 		G4double couplingWidth,
 		G4bool fiberIsBase = true,
 		const G4String& model = "",
+		const G4String& modelFile = "",
+		G4double overvoltage = NAN,
 		G4VPhysicalVolume** couplingPhysical = 0);
 
 	void CleanUp();

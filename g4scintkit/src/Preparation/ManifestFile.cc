@@ -246,6 +246,9 @@ void ManifestFile::Write(const GeometryManifest& m, const G4String& path)
 			// Optional: emitted only when set, mirroring the Julia writer so
 			// pre-C2 manifests stay byte-identical.
 			if (!sp.model.empty()) f << " model=" << sp.model;
+			if (!sp.model_file.empty()) f << " model_file=" << sp.model_file;
+			if (!std::isnan(sp.overvoltage))
+				f << " overvoltage=" << numStr(sp.overvoltage);
 			f << "\n";
 			break;
 		}
@@ -383,6 +386,8 @@ GeometryManifest ManifestFile::Read(const G4String& path)
 			sp.coupling_width  = numOf(kv, "coupling_width");
 			sp.fiber_is_base   = boolOf(kv, "fiber_is_base");
 			sp.model           = optStr(kv, "model");
+			sp.model_file      = optStr(kv, "model_file");
+			sp.overvoltage     = optNum(kv, "overvoltage");
 			m.placements.push_back(PlacementEntry::Sipm(sp));
 		}
 		else if (type == "CASING")
@@ -429,6 +434,27 @@ G4String ManifestFile::ResolveMaterialPath(const G4String& path)
 			"give an absolute path in the manifest.");
 
 	std::string root(goddess);
+	while (!root.empty() && root[root.size() - 1] == '/')
+		root.erase(root.size() - 1);
+	return G4String(root + "/" + std::string(path));
+}
+
+
+G4String ManifestFile::ResolveSipmModelPath(const G4String& path)
+{
+	if (path.empty()) return path;
+	if (path[0] == '/') return path;
+
+	const char* g4sipm = std::getenv("G4SIPM");
+	if (!g4sipm || !*g4sipm)
+		throw std::runtime_error(
+			"manifest: SiPM model_file '" + std::string(path) + "' is relative, "
+			"but the G4SIPM environment variable is not set, so there is "
+			"nothing to resolve it against.\n"
+			"  Source bash_scripts/setup_paths.sh (which exports G4SIPM), or "
+			"give an absolute path in the manifest.");
+
+	std::string root(g4sipm);
 	while (!root.empty() && root[root.size() - 1] == '/')
 		root.erase(root.size() - 1);
 	return G4String(root + "/" + std::string(path));

@@ -133,9 +133,11 @@ struct SipmEntry
 	G4double       coupling_width;
 	G4bool         fiber_is_base;
 	G4String       model;           ///< g4sipm model alias ("" = GODDESS PD)
+	G4String       model_file;      ///< g4sipm .properties file ("" = built-in alias); relative to $G4SIPM or absolute
+	G4double       overvoltage;     ///< operating overvoltage (NaN = the model's default bias)
 
 	SipmEntry()
-	: edge_length(0.), coupling_width(0.), fiber_is_base(true)
+	: edge_length(0.), coupling_width(0.), fiber_is_base(true), overvoltage(NAN)
 	{}
 };
 

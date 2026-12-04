@@ -345,6 +345,8 @@ void DetectorConstruction::PlaceManifest(const GeometryManifest& manifest,
 				sp.coupling_width,
 				sp.fiber_is_base,
 				sp.model,
+				sp.model_file,
+				sp.overvoltage * CLHEP::volt,   // manifest value is in volts; NaN stays NaN
 				&couplingPhysical);
 			// Register the SiPM (and its coupling slab, if one was built) so
 			// later entries — a WRAP's cut list — can refer to them by name.
@@ -596,17 +598,36 @@ G4VPhysicalVolume* DetectorConstruction::ConstructSiPM(
 	G4double couplingWidth,
 	G4bool fiberIsBase,
 	const G4String& model,
+	const G4String& modelFile,
+	G4double overvoltage,
 	G4VPhysicalVolume** couplingPhysical)
 {
 	if (couplingPhysical) *couplingPhysical = 0;
 
 #ifdef USE_G4SIPM
-	if (!model.empty())
+	if (!model.empty() || !modelFile.empty())
 	{
 		// ---- g4sipm path ----
 		G4SipmModel* g4sipmModel = nullptr;
 
-		if (model == "generic")
+		if (!modelFile.empty())
+		{
+			// A .properties model (G4SipmConfigFileModel). Its constructor
+			// signals an unreadable file by throwing an int, so translate that.
+			const G4String path = ManifestFile::ResolveSipmModelPath(modelFile);
+			try
+			{
+				g4sipmModel = G4SipmModelFactory::getInstance()->createConfigFileModel(path);
+			}
+			catch (...)
+			{
+				throw std::runtime_error(
+				    "ConstructSiPM: SiPM '" + std::string(name) + "' could not load "
+				    "its model_file '" + std::string(path) + "' (g4sipm's reason, "
+				    "if it gave one, is printed just above)");
+			}
+		}
+		else if (model == "generic")
 		{
 			g4sipmModel = G4SipmModelFactory::getInstance()->createGenericSipmModel();
 		}
@@ -641,6 +662,43 @@ G4VPhysicalVolume* DetectorConstruction::ConstructSiPM(
 			    + std::string(model) + "' (extend the alias switch in "
 			    "DetectorConstruction::ConstructSiPM, or use \"\" for GODDESS PD)");
 		}
+
+		if (!std::isnan(overvoltage))
+		{
+			if (!std::isfinite(overvoltage) || overvoltage <= 0.)
+				throw std::runtime_error(
+				    "ConstructSiPM: SiPM '" + std::string(name) + "' has overvoltage "
+				    + std::to_string(overvoltage / CLHEP::volt) + " V; it must be positive and finite");
+			// The built-in models return fixed noise and PDE whatever the bias,
+			// so an overvoltage would only change the logged value.
+			if (modelFile.empty())
+				throw std::runtime_error(
+				    "ConstructSiPM: SiPM '" + std::string(name) + "' sets an overvoltage, but its "
+				    "built-in model '" + std::string(model) + "' does not depend on it; "
+				    "use a model_file= (.properties) model to set the overvoltage");
+			g4sipmModel->setBiasVoltage(g4sipmModel->getBreakdownVoltage() + overvoltage);
+			// A .properties model extrapolates its operating parameters linearly
+			// beyond the overvoltages it tabulates, which can go negative; a
+			// negative dark rate would hang g4sipm's thermal-noise loop.
+			if (g4sipmModel->getThermalNoiseRate() < 0. || g4sipmModel->getCrossTalkProbability() < 0.
+			    || g4sipmModel->getApProbLong() < 0. || g4sipmModel->getApProbShort() < 0.
+			    || g4sipmModel->getRecoveryTime() <= 0.)
+				throw std::runtime_error(
+				    "ConstructSiPM: SiPM '" + std::string(name) + "' overvoltage "
+				    + std::to_string(overvoltage / CLHEP::volt) + " V lies too far outside "
+				    "the model's tabulated operating points (a parameter extrapolates to a negative value)");
+		}
+		G4cout << "ConstructSiPM: '" << name << "' model "
+		       << (modelFile.empty() ? std::string(model) : std::string(modelFile))
+		       << ", overvoltage " << g4sipmModel->getOverVoltage() / CLHEP::volt << " V"
+		       << (std::isnan(overvoltage) ? " (model default)" : "") << G4endl;
+		G4cout << "ConstructSiPM: '" << name << "' operating point: dark rate "
+		       << g4sipmModel->getThermalNoiseRate() / CLHEP::megahertz << " MHz, crosstalk "
+		       << g4sipmModel->getCrossTalkProbability() * 100. << " %, afterpulse "
+		       << g4sipmModel->getApProbShort() * 100. << " % short + "
+		       << g4sipmModel->getApProbLong() * 100. << " % long, recovery "
+		       << g4sipmModel->getRecoveryTime() / CLHEP::ns << " ns, PDE(450 nm) "
+		       << g4sipmModel->getPhotonDetectionEfficiency(450. * CLHEP::nm) * 100. << " %" << G4endl;
 
 		G4Sipm* g4sipmDev = new G4Sipm(g4sipmModel);
 		G4SipmHousing* housing = new G4SipmHousing(g4sipmDev);

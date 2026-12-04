@@ -113,6 +113,8 @@ A routed fibre is many `FIBER` lines sharing a `loop_id`, each `straight` or
 | `coupling_normal`, `coupling_pos`, `coupling_width` | Optical coupling slab |
 | `fiber_is_base` | `1` if `coupling_pos` is in the `fiber` volume's frame, `0` if in the SiPM's frame |
 | `model` | Optional g4sipm model id. Omit for the GODDESS photon detector |
+| `model_file` | Optional. A g4sipm `.properties` file to build the model from, instead of a built-in `model` alias (`model` is then kept as a label). A relative path is resolved against `$G4SIPM`, e.g. `sample/resources/sensl-microfc-60035-sm.properties`. The Julia builder writes it for every `:config_file` alias in `SIPM_MODELS` |
+| `overvoltage` | Optional, `.properties` (`model_file=`) models only: the built-in models' noise and PDE do not depend on the bias, so setting it on one is an error. Operating overvoltage in **volts**, finite and positive; the bias is set to breakdown + overvoltage. Omit (or `nan`) for the model's default bias. A `.properties` model interpolates its operating parameters between the overvoltages it tabulates and extrapolates linearly outside them, so stay within that range |
 
 The sensitive face sits at `rel_pos` and `face_dir` points from it toward the
 volume being read; the SiPM body (0.505 mm deep) extends the other way. In the
