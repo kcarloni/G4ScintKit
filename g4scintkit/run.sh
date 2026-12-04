@@ -286,6 +286,7 @@ InfoFile="$OutputDirectory/run_info.txt"
     echo "user:         ${USER:-unknown}"
     echo "cwd:          $(pwd)"
     echo "argv:         ${ALL_ARGS[*]}"
+    echo "version:      $(cat "${G4SCINTKIT:-.}/VERSION" 2>/dev/null || echo unknown)"
     echo "BUILDDIR:     $BUILDDIR"
     echo "GODDESS:      $GODDESS"
     echo "binary_mtime: $(stat -f %Sm -t %Y-%m-%dT%H:%M:%S "$BUILDDIR/g4scint" 2>/dev/null \
