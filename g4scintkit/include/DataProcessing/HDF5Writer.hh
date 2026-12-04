@@ -18,6 +18,19 @@
 class HDF5Writer : public HDF5TableWriter
 {
 public:
+	// Version of the output layout, written to every file's root attribute
+	// `format_version`. Bump it when a group or column changes in a way readers
+	// must know about, and teach G4ScintKit.jl's `load` the new layout
+	// (OUTPUT_FORMAT_VERSION there; its test suite checks the two agree).
+	// 1: no attribute; sipm_voltage_trace, unlabeled g4sipm rows (until 2026-12).
+	// 2: sipm_name on every SiPM table, sipm_trace in photoelectrons.
+	static constexpr int kOutputFormatVersion = 2;
+
+	// Record kOutputFormatVersion on the open file, or throw if the file already
+	// holds output of another version. Call right after open(), so a run never
+	// starts on a file it cannot append to.
+	void stampFormatVersion();
+
 	HDF5Writer();
 	~HDF5Writer() override;
 

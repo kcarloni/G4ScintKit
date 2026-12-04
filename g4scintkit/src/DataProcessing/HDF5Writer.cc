@@ -6,6 +6,8 @@
 
 #include <HDF5Writer.hh>
 
+#include <stdexcept>
+
 
 HDF5Writer::HDF5Writer()
 {
@@ -211,6 +213,29 @@ void HDF5Writer::addSipmTrace(
 }
 
 // ---------- HDF5 writing ----------
+
+// Record the output format version on the file, once. A file that is appended
+// to (resumed runs) must already carry the same version, so one file never
+// mixes layouts.
+void HDF5Writer::stampFormatVersion()
+{
+	const char* key = "format_version";
+	if (File->attrExists(key)) {
+		int existing = 0;
+		File->openAttribute(key).read(H5::PredType::NATIVE_INT, &existing);
+		if (existing != kOutputFormatVersion)
+			throw std::runtime_error("HDF5Writer: " + Filename + " has output format version "
+			    + std::to_string(existing) + ", this g4scint writes version "
+			    + std::to_string(kOutputFormatVersion) + "; write to a new output directory");
+		return;
+	}
+	if (File->getNumObjs() > 0)
+		throw std::runtime_error("HDF5Writer: " + Filename + " holds output from a g4scint "
+		    "older than output format version 2; write to a new output directory");
+	H5::DataSpace scalar(H5S_SCALAR);
+	H5::Attribute attr = File->createAttribute(key, H5::PredType::NATIVE_INT, scalar);
+	attr.write(H5::PredType::NATIVE_INT, &kOutputFormatVersion);
+}
 
 void HDF5Writer::writeDatasets()
 {

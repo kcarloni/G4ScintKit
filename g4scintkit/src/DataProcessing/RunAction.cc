@@ -33,6 +33,7 @@ void RunAction::BeginOfRunAction(const G4Run* aRun)
 	// Open HDF5 writer for this run
 	Messenger->GetHDF5Writer()->setWriteSipmPhotons(Messenger->GetWriteSipmPhotons());
 	Messenger->GetHDF5Writer()->open(Messenger->GetHDF5FileName(), runID);
+	Messenger->GetHDF5Writer()->stampFormatVersion();
 
 	Timer->Start();
 }
