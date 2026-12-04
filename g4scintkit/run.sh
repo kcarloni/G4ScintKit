@@ -35,6 +35,12 @@ All long options accept either `--flag value` or `--flag=value`.
 Run settings:
   --nevents <N>             Number of events (default: 1; 0 = interactive/visu).
   --trackphotons true|false Track optical photons (default: false).
+  --noscintillation true|false
+                            Inactivate the Scintillation and Cerenkov processes
+                            (default: false). For energy-deposit-only runs:
+                            with --trackphotons false the photons are still
+                            created and then killed, which dominates run time.
+                            GPS source only (not with --particlelist).
   --writesipmphotons true|false
                             Write one HDF5 row (sipm_photons) per photon
                             absorbed in a SiPM, with time and wavelength
@@ -85,6 +91,7 @@ FilenamePhrase=""
 RunID=""
 Seed="12345"
 Quiet="false"
+NoScintillation="false"
 DryRun="false"
 
 Inj_Particle="mu-"
@@ -144,6 +151,7 @@ while [[ $# -gt 0 ]]; do
         --manifest)     ManifestFile="$2"; shift 2 ;;
         --seed)         Seed="$2"; shift 2 ;;
         --quiet)        Quiet="$2"; shift 2 ;;
+        --noscintillation) NoScintillation="$2"; shift 2 ;;
         #
         *)              echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -168,6 +176,9 @@ die() { echo "Error: $*" >&2; echo "       (run with --help for usage)" >&2; exi
 [ -f "$ManifestFile" ]                               || die "--manifest file not found: $ManifestFile"
 [ -z "$ParticleListFile" ] || [ -f "$ParticleListFile" ] \
                                                      || die "--particlelist file not found: $ParticleListFile"
+# The process switches live in the GPS macro, which a particle-list run never executes.
+[ -z "$ParticleListFile" ] || ! $NoScintillation \
+    || die "--noscintillation works only with the GPS source, not with --particlelist"
 
 # ===== required env vars =====
 : "${BUILDDIR:?BUILDDIR not set — did you source bash_scripts/setup_paths.sh?}"
@@ -222,6 +233,10 @@ GPS_MacFile="$InputDirectory/GPS.mac"
     echo "/gps/angle/thetaMax       $Inj_ThetaMax"
     echo "/gps/angle/phiMin         $Inj_PhiMin"
     echo "/gps/angle/phiMax         $Inj_PhiMax"
+    if $NoScintillation; then
+        echo "/process/inactivate Scintillation"
+        echo "/process/inactivate Cerenkov"
+    fi
     echo
 } > "$GPS_MacFile"
 
