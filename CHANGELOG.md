@@ -20,6 +20,12 @@ attribute on every output file; `HDF5Writer.hh` lists what each one changed.
   waveform.
 - `sipm_summary` shows the single-cell pulse's rise and fall times
   (`pulse_rise`, `pulse_fall`).
+- `run.sh --writesipmavalanches`: a new output table, `sipm_avalanches`, with
+  one row per g4sipm cell avalanche that contributes to a trace (time, weight,
+  cause, cell), the source for a circuit model of the SiPM's individual cells.
+  `load` gives its `cause` as a symbol from `SIPM_AVALANCHE_CAUSES`, and each
+  row the SiPM's `model` and `overvoltage`. An optional table, so the format
+  version stays 2.
 - `run.sh --tracelength`, `--tracepre`: the SiPM trace window's length and
   pre-trigger time, in ns, which were fixed at 512 and 100. G4ScintKit.jl
   passes them through, as in `run_simulation(spec; tracelength = 1u"μs")`.
@@ -29,11 +35,12 @@ attribute on every output file; `HDF5Writer.hh` lists what each one changed.
 ### Breaking
 
 - Output format version 2. The trace group `sipm_voltage_trace` (column
-  `voltages_V`) is now `sipm_trace` (column `trace`), in photoelectrons for every
-  SiPM model. `sipm_hits`, `sipm_digi_summary` and `sipm_trace` have one row per
-  event and SiPM, labeled `sipm_name`; `sipm_hits` used to merge all SiPMs. `load`
-  still reads version-1 output (see `G4ScintKit.jl/src/output/legacy.jl`), but
-  g4scint refuses to append to a version-1 file.
+  `voltages_V`) is now `sipm_trace` (column `trace`), in photoelectrons for
+  every SiPM model. `sipm_hits`, `sipm_digi_summary` and `sipm_trace` have one
+  row per event and SiPM, labeled `sipm_name`; `sipm_hits` used to merge all
+  SiPMs. `load` still reads version-1 output (see
+  `G4ScintKit.jl/src/output/legacy.jl`), but g4scint refuses to append to a
+  version-1 file.
 - `load(...).sipm_trace` replaces `sipm_voltage_trace`, and each row carries the
   SiPM's `model` and `overvoltage`. `SipmModelInfo` no longer has `trace_units`.
 - The bundled example designs are renamed and numbered: `11_block`, `12_ring`,
@@ -60,8 +67,8 @@ attribute on every output file; `HDF5Writer.hh` lists what each one changed.
 - `run.sh --noscintillation`.
 - Materials: Eljen EJ-200, YS-2, BCF-91AXL, BCF-92XL, BCF-9929AXL and EJ-180.
 - `.properties` SiPM models: onsemi MicroFC-60035, Hamamatsu S13360-6025PE,
-  S13360-6075PE and S14160-6050HS, with an `overvoltage=` on manifest SIPM lines,
-  `add_sipm!(...; overvoltage)` and `run_simulation(...; overvoltage)`.
+  S13360-6075PE and S14160-6050HS, with an `overvoltage=` on manifest SIPM
+  lines, `add_sipm!(...; overvoltage)` and `run_simulation(...; overvoltage)`.
 - `sipm_charge_per_pe` and `sipm_current` (photoelectron trace → SiPM current).
 - Browsing: `list_materials`, `list_sipm_models` and `sipm_summary`, with
   `status` (reviewed / upstream / superseded) and `available` columns.

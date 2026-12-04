@@ -3,7 +3,7 @@
  *
  * Scintillator + SiPM event HDF5 writer.  Accumulates simulation data
  * and writes input, particle_hits, optical_photons, sipm_counts, sipm_photons, sipm_hits,
- * sipm_digi_summary, and sipm_trace tables.
+ * sipm_digi_summary, sipm_trace, and sipm_avalanches tables.
  * Inherits generic I/O utilities from HDF5TableWriter (in GODDeSS).
  */
 
@@ -114,6 +114,21 @@ public:
 		double time_bin_width_ns,
 		const std::vector<double>& trace_pe);
 
+	// ---- sipm_avalanches (1 row per cell avalanche contributing to a trace,
+	// G4SiPM only; opt-in) ----
+	// weight: the avalanche's charge in units of one fully recharged cell's.
+	// cause: G4SipmDigiType (1 photon, 2 thermal, 3 crosstalk, 4 afterpulse).
+	void addSipmAvalanche(
+		int event_id,
+		const std::string& sipm_name,
+		double time_ns,
+		double weight,
+		int cause,
+		int cell_id);
+
+	// When on, sipm_avalanches is written for every run, even with zero rows.
+	void setWriteSipmAvalanches(bool on) { WriteSipmAvalanches = on; }
+
 protected:
 	void writeDatasets() override;
 	void clearAll() override;
@@ -185,6 +200,15 @@ private:
 	std::vector<double>      TR_TMax;
 	std::vector<double>      TR_TimeBinWidth;
 	std::vector<std::vector<double>> TR_Trace;
+
+	// --- sipm_avalanches accumulators (1 row per cell avalanche) ---
+	bool                     WriteSipmAvalanches = false;
+	std::vector<int>         AV_EventId;
+	std::vector<std::string> AV_SipmName;
+	std::vector<double>      AV_Time;
+	std::vector<double>      AV_Weight;
+	std::vector<int>         AV_Cause;
+	std::vector<int>         AV_CellId;
 };
 
 #endif

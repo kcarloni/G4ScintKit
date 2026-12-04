@@ -415,7 +415,8 @@ void EventAction::processEventData(const G4Event* theEvent)
 			G4Sipm* sipm = entry.second;
 
 			// Digi summary: count triggers by type
-			if (auto* digiColl = dynamic_cast<const G4SipmDigiCollection*>(collection(sipm->getDigiCollectionName())))
+			auto* digiColl = dynamic_cast<const G4SipmDigiCollection*>(collection(sipm->getDigiCollectionName()));
+			if (digiColl)
 			{
 				int nPhoton = 0, nThermal = 0, nCrosstalk = 0, nAfterpulse = 0;
 				for (int j = 0; j < (int)digiColl->GetSize(); ++j)
@@ -501,6 +502,29 @@ void EventAction::processEventData(const G4Event* theEvent)
 					binWidth / CLHEP::ns,
 					cropped
 				);
+
+				// Cell avalanches that contribute to the written window: the sources
+				// the trace is built from, for a circuit model to take in their place.
+				// Those up to 5 pulse fall times before the window are included, as
+				// their tails still reach into it (e^-5 < 1 % of a photoelectron).
+				if (Messenger->GetWriteSipmAvalanches() && digiColl)
+				{
+					const double tLo = trace->time(startIdx) - 5. * traceModel->getTauFall();
+					const double tHi = trace->time(startIdx + nSamples - 1);
+					for (int k = 0; k < (int)digiColl->GetSize(); ++k)
+					{
+						const G4SipmDigi* digi = (*digiColl)[k];
+						const double t = digi->getTime();
+						if (t < tLo || t > tHi) continue;
+						h5Writer->addSipmAvalanche(
+							EventID,
+							sipmName,
+							t / CLHEP::ns,
+							digi->getWeight(),
+							(int)digi->getType(),
+							(int)digi->getCellId());
+					}
+				}
 			}
 		}
 	}

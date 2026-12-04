@@ -76,6 +76,13 @@ void HDF5Writer::clearAll()
 	TR_TMax.clear();
 	TR_TimeBinWidth.clear();
 	TR_Trace.clear();
+
+	AV_EventId.clear();
+	AV_SipmName.clear();
+	AV_Time.clear();
+	AV_Weight.clear();
+	AV_Cause.clear();
+	AV_CellId.clear();
 }
 
 // ---------- per-event accumulation ----------
@@ -212,6 +219,22 @@ void HDF5Writer::addSipmTrace(
 	TR_Trace.push_back(trace_pe);
 }
 
+void HDF5Writer::addSipmAvalanche(
+	int event_id,
+	const std::string& sipm_name,
+	double time_ns,
+	double weight,
+	int cause,
+	int cell_id)
+{
+	AV_EventId.push_back(event_id);
+	AV_SipmName.push_back(sipm_name);
+	AV_Time.push_back(time_ns);
+	AV_Weight.push_back(weight);
+	AV_Cause.push_back(cause);
+	AV_CellId.push_back(cell_id);
+}
+
 // ---------- HDF5 writing ----------
 
 // Record the output format version on the file, once. A file that is appended
@@ -242,7 +265,8 @@ void HDF5Writer::writeDatasets()
 	// Skip if no data was accumulated (e.g. from a zero-event init run)
 	if (IN_EventId.empty() && PH_EventId.empty() && OP_EventId.empty()
 	    && SC_EventId.empty() && SP_EventId.empty()
-	    && SH_EventId.empty() && DS_EventId.empty() && TR_EventId.empty())
+	    && SH_EventId.empty() && DS_EventId.empty() && TR_EventId.empty()
+	    && AV_EventId.empty())
 		return;
 
 	std::string runGroupName = "g4run_" + std::to_string(RunId);
@@ -350,6 +374,30 @@ void HDF5Writer::writeDatasets()
 			writeStringDataset(grp, "sipm_name", SP_SipmName);
 			writeDoubleDataset(grp, "time_ns", SP_Time);
 			writeDoubleDataset(grp, "wavelength_nm", SP_Wavelength);
+		}
+	}
+
+	// --- sipm_avalanches (1 row per cell avalanche; only with --writeSipmAvalanches) ---
+	// Written last, and with zero rows when the option is on, as sipm_photons is.
+	if (WriteSipmAvalanches || !AV_EventId.empty()) {
+		H5::Group grp = createOrderedGroup(runGrp, "sipm_avalanches");
+		if (AV_EventId.empty()) {
+			hsize_t dims[1] = { 0 };
+			H5::DataSpace empty(1, dims);
+			H5::StrType strType(H5::PredType::C_S1, H5T_VARIABLE);
+			grp.createDataSet("g4event_id", H5::PredType::NATIVE_INT, empty);
+			grp.createDataSet("sipm_name", strType, empty);
+			grp.createDataSet("time_ns", H5::PredType::NATIVE_DOUBLE, empty);
+			grp.createDataSet("weight", H5::PredType::NATIVE_DOUBLE, empty);
+			grp.createDataSet("cause", H5::PredType::NATIVE_INT, empty);
+			grp.createDataSet("cell_id", H5::PredType::NATIVE_INT, empty);
+		} else {
+			writeIntDataset(grp, "g4event_id", AV_EventId);
+			writeStringDataset(grp, "sipm_name", AV_SipmName);
+			writeDoubleDataset(grp, "time_ns", AV_Time);
+			writeDoubleDataset(grp, "weight", AV_Weight);
+			writeIntDataset(grp, "cause", AV_Cause);
+			writeIntDataset(grp, "cell_id", AV_CellId);
 		}
 	}
 

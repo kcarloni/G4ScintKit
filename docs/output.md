@@ -51,12 +51,13 @@ counts, names or dimensionless.
 | `sipm_photons` | absorbed photon | `sipm_name`, `time_ns`, `wavelength_nm` |
 | `sipm_digi_summary` | event and g4sipm SiPM | `sipm_name`, `n_photon`, `n_thermal`, `n_crosstalk`, `n_afterpulse` |
 | `sipm_trace` | event and g4sipm SiPM | `sipm_name`, `t_min_ns`, `t_max_ns`, `time_bin_width_ns`, `trace` |
+| `sipm_avalanches` | cell avalanche contributing to a trace | `sipm_name`, `time_ns`, `weight`, `cause`, `cell_id` |
 
 `sipm_name` is the `name=` of the manifest's `SIPM` line, so rows from different
 SiPMs in one geometry can be told apart. `sipm_counts` includes SiPMs that
 absorbed nothing, with zeros.
 
-The last three tables are written only in some runs:
+The last four tables are written only in some runs:
 
 - **`sipm_photons`** is written with `--writesipmphotons true`, which needs
   optical photon tracking (`--trackphotons true`). Only GODDeSS photon detectors
@@ -71,20 +72,33 @@ The last three tables are written only in some runs:
   holding the SiPM's output in photoelectrons with the baseline subtracted: one
   fully recharged cell's pulse peaks near 1. Each trace is a window of up to
   512 ns (`--tracelength`) that starts 100 ns (`--tracepre`) before the rising
-  edge of the trace's largest pulse; `t_min_ns` and `time_bin_width_ns` give its time axis. Rows shorter
-  than the longest are zero-padded. Converting a trace to current needs the
-  SiPM model's gain at its overvoltage, which `sipm_current` in G4ScintKit.jl
-  supplies.
-- **The trace is the SiPM's own output, with no readout.** For the
-  `.properties` models, each fired cell adds a pulse whose fall time is the
-  microcell recharge time, and the low-pass formed by the SiPM's terminal
-  capacitance and the load that reads it out is not included. A measured
-  waveform includes that low-pass, so add it before comparing the two:
-  `sipm_readout` in G4ScintKit.jl does so for a resistive load. A circuit
-  simulation that models the SiPM's capacitance itself should take the trace as
-  it is. The built-in models keep upstream G4SiPM's pulse shapes, which were
-  fitted to oscilloscope traces and may already include the readout they were
-  measured with.
+  edge of the trace's largest pulse; `t_min_ns` and `time_bin_width_ns` give its
+  time axis. Rows shorter than the longest are zero-padded. Converting a trace
+  to current needs the SiPM model's gain at its overvoltage, which
+  `sipm_current` in G4ScintKit.jl supplies.
+- **The trace is the SiPM's own output, with no readout.** For the `.properties`
+  models, each fired cell adds a pulse whose fall time is the microcell recharge
+  time. A load slows that fall, because a fired cell's recharge current also
+  flows through the load to charge the SiPM's other cells. A measured waveform
+  includes the slower fall, so you should add it to a trace before comparing the
+  two; `sipm_readout` in G4ScintKit.jl does so for a resistive load. A circuit
+  simulation that models the SiPM as a single branch (its cells' combined quench
+  resistance, R_q/N for N cells, in series with their combined capacitance,
+  C_cells) takes the trace, converted to current with `sipm_current`, as its
+  source; one that models each cell takes the avalanches in `sipm_avalanches`
+  instead. Note that some SiPM models inherited from upstream G4SiPM have pulse
+  shapes which were fitted to oscilloscope traces and may already include the
+  readout they were measured with.
+- **`sipm_avalanches`** is written with `--writesipmavalanches true`, for g4sipm
+  SiPMs. Each row is one cell's avalanche. The rows for one event and SiPM are
+  the sources of the trace in that `sipm_trace` row: every avalanche inside the
+  trace window, plus those up to 5 pulse fall times (the model's
+  `voltageTrace-tauFall`) before the window starts, whose tails reach into it.
+  `weight` is the avalanche's charge in units of one fully recharged cell's,
+  less than 1 when the cell had not fully recharged. `cause` says what set it
+  off: 1 a photon, 2 thermal (a dark count), 3 crosstalk from a neighboring
+  cell's avalanche, 4 an afterpulse of the same cell. With the option on, the
+  table is written even if it has zero rows.
 
 ## Format version
 

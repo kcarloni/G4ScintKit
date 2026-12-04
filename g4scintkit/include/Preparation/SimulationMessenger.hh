@@ -45,6 +45,7 @@ public:
 	, DiffuserPropertyFile("")
 	, TrackPhotons(true)
 	, WriteSipmPhotons(false)
+	, WriteSipmAvalanches(false)
 	, CurrentRunId(-1)
 	, CurrentCsvEventId(-1)
 	, Quiet(false)
@@ -108,6 +109,7 @@ private:
 	G4String DiffuserPropertyFile;
 	G4bool TrackPhotons;
 	G4bool WriteSipmPhotons;
+	G4bool WriteSipmAvalanches;
 	G4int CurrentRunId;
 	G4int CurrentCsvEventId;
 	G4bool Quiet;
@@ -188,6 +190,17 @@ public:
 	 */
 	G4bool GetWriteSipmPhotons() const
 	{ return WriteSipmPhotons; }
+
+	/**
+	 *  Set whether each G4SiPM cell avalanche that contributes to a trace is written to the sipm_avalanches HDF5 group.
+	 */
+	void SetWriteSipmAvalanches(G4bool writeSipmAvalanches)
+	{ WriteSipmAvalanches = writeSipmAvalanches; }
+	/**
+	 *  @return G4bool, whether G4SiPM cell avalanches are recorded individually
+	 */
+	G4bool GetWriteSipmAvalanches() const
+	{ return WriteSipmAvalanches; }
 
 	void SetCurrentRunId(G4int runId)
 	{ CurrentRunId = runId; }

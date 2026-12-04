@@ -48,6 +48,13 @@ Run settings:
                             (--trackphotons true). Applies only to SiPMs
                             without a G4SiPM model= (GODDeSS ideal
                             photodetector): photons before any PDE.
+  --writesipmavalanches true|false
+                            Write one HDF5 row (sipm_avalanches) per SiPM
+                            cell avalanche that contributes to a trace (in
+                            its window, or up to 5 pulse fall times before
+                            it), with its time, weight, cause and cell
+                            (default: false).
+                            Applies only to SiPMs with a G4SiPM model=.
   --seed <int|clock>        Random seed; "clock" derives from system time
                             (default: 12345).
   --runid <int>             Run ID counter override.
@@ -90,6 +97,7 @@ NumberOfEvents="1"
 NeventsSet=false
 TrackOpticalPhotons="false"
 WriteSipmPhotons="false"
+WriteSipmAvalanches="false"
 ParticleListFile=""
 ManifestFile=""
 
@@ -142,6 +150,7 @@ while [[ $# -gt 0 ]]; do
         --nevents)      NumberOfEvents="$2"; NeventsSet=true; shift 2 ;;
         --trackphotons) TrackOpticalPhotons="$2"; shift 2 ;;
         --writesipmphotons) WriteSipmPhotons="$2"; shift 2 ;;
+        --writesipmavalanches) WriteSipmAvalanches="$2"; shift 2 ;;
         # injection
         --injparticle)  Inj_Particle="$2"; shift 2 ;;
         --injenergy)    Inj_Energy="$2"; shift 2 ;;
@@ -281,6 +290,9 @@ if ! $TrackOpticalPhotons; then
 fi
 if $WriteSipmPhotons; then
     echo "--writeSipmPhotons" >> "$InitFile"
+fi
+if $WriteSipmAvalanches; then
+    echo "--writeSipmAvalanches" >> "$InitFile"
 fi
 if [ -n "$FilenamePhrase" ]; then
     echo "--add $FilenamePhrase" >> "$InitFile"

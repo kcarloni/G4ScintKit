@@ -202,6 +202,7 @@ long option accepts either `--flag value` or `--flag=value`:
 | `--injdir "<x y z>"` | Injection direction (default `"0 -1 0"`) |
 | `--trackphotons true\|false` | Track optical photons (default `false`). While off, the SiPM records nothing — scintillation photons are counted but not propagated — and turning it on is ~70× slower |
 | `--writesipmphotons true\|false` | Also write `sipm_photons`, one row per photon absorbed in a SiPM, so a PDE can be applied afterwards (default `false`; ~55 bytes per photon). Needs `--trackphotons true`; see [the output format](docs/output.md) |
+| `--writesipmavalanches true\|false` | Also write `sipm_avalanches`, one row per cell avalanche that contributes to a trace (time, charge, cause), the source a circuit model of the SiPM's individual cells needs (default `false`); see [the output format](docs/output.md) |
 | `--tracelength <ns>`, `--tracepre <ns>` | Length of each SiPM trace written, and how far before its rising edge it starts (defaults `512` and `100`). Longer traces keep more of a slow readout's tail; see [the output format](docs/output.md) |
 | `--seed <int\|clock>` | Random seed (default `12345`), so runs are reproducible by default |
 | `--dryrun` | Write and print `Run.init`, `GPS.mac` and `run_info.txt`, then exit without simulating |

@@ -70,6 +70,7 @@ G4int TrackingVerbosity;
 G4int HadronicVerbosity;
 G4bool DontTrackOpticalPhotons;
 G4bool WriteSipmPhotons;
+G4bool WriteSipmAvalanches;
 
 G4int RunID;
 G4int Seed;
@@ -101,6 +102,7 @@ int main(int argc, char** argv)
 	HadronicVerbosity = 0;
 	DontTrackOpticalPhotons = false;
 	WriteSipmPhotons = false;
+	WriteSipmAvalanches = false;
 	RunID = -1;
 	Seed = -1;
 	Quiet = false;
@@ -192,6 +194,7 @@ int main(int argc, char** argv)
 	simulationMessenger->SetSearchOverlaps(SearchOverlaps);
 	simulationMessenger->SetTrackPhotons(!DontTrackOpticalPhotons);
 	simulationMessenger->SetWriteSipmPhotons(WriteSipmPhotons);
+	simulationMessenger->SetWriteSipmAvalanches(WriteSipmAvalanches);
 	simulationMessenger->SetQuiet(Quiet);
 	simulationMessenger->SetTraceLength(TraceLengthNs * CLHEP::ns);
 	simulationMessenger->SetTracePreTrigger(TracePreTriggerNs * CLHEP::ns);
@@ -506,6 +509,7 @@ void ParseCommandLine(int argc, char** argv)
 				G4cout << "--------DontTrackOpticalPhotons " << DontTrackOpticalPhotons << G4endl; continue;
 			}
 			if(getBooleanOption(arg, argv, "--writeSipmPhotons", WriteSipmPhotons, "Writing time and wavelength of every photon absorbed in a SiPM.")) continue;
+			if(getBooleanOption(arg, argv, "--writeSipmAvalanches", WriteSipmAvalanches, "Writing every G4SiPM cell avalanche that contributes to a trace.")) continue;
 			if(getStringlikeOption(arg, argv, "--manifest", ManifestFile, "geometry manifest file")) continue;
 			if(getIntegerOption(arg, argv, "--runID", RunID, "run ID")) continue;
 			if(getIntegerOption(arg, argv, "--seed", Seed, "random seed")) continue;
@@ -688,6 +692,8 @@ void Help()
 	G4cout << "            --writeSipmPhotons              : Write one row per photon absorbed in a SiPM (time, wavelength) to HDF5 group sipm_photons." << G4endl;
 	G4cout << "                                              Requires optical photon tracking (no --noOpticalPhotonTracking). Applies only to SiPMs"     << G4endl;
 	G4cout << "                                              without a G4SiPM model= (GODDeSS ideal photodetector): photons before any PDE."              << G4endl;
+	G4cout << "            --writeSipmAvalanches           : Write one row per G4SiPM cell avalanche that contributes to a trace (time, weight, cause,"  << G4endl;
+	G4cout << "                                              cell) to HDF5 group sipm_avalanches. Applies only to SiPMs with a G4SiPM model=."           << G4endl;
 	G4cout << "            --manifest <filename>           : REQUIRED. Geometry manifest describing the setup to build."                                  << G4endl;
 	G4cout << "                                              A flat text file of SETUP/SCINT/FIBER/WRAP/SIPM/CASING lines; file order is"                 << G4endl;
 	G4cout << "                                              placement order. See docs/manifest_format.md. Material paths inside it may be"              << G4endl;
