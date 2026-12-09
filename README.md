@@ -231,7 +231,7 @@ are generated from the Julia designs in `G4ScintKit.jl/examples/designs/`.
 ### Writing your own geometry
 
 See [`docs/manifest_format.md`](docs/manifest_format.md) for the format, a
-verified minimal example to copy, and the rules that will bite you.
+verified minimal example to copy, and important rules to follow.
 
 ## Julia based execution
 
