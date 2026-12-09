@@ -35,6 +35,7 @@ public:
 	 */
 	UserEventInformation()
 	: NumberOfPrimaryParticles(0)
+	, VisibleEnergyDeposit(0.)
 	, ScintiPhoton(0)
 	, ScintiPhotonByPrimary(0)
 	, ScintiPhotonBySecondary(0)
@@ -198,6 +199,17 @@ public:
 	void SetAbsorbedIn(G4int trackID, G4String absorbedIn)
 	{ (ParticleVector[trackID])[AbsorbedInKey] = absorbedIn; }
 	G4String GetAbsorbedIn(G4int trackID) const;
+
+	/**
+	 *  Function to add up the Birks-quenched ("visible") energy deposited in a step in a scintillator.
+	 */
+	void AddVisibleEnergyDeposit(G4double energy)
+	{ VisibleEnergyDeposit += energy; }
+	/**
+	 *  @return Birks-quenched energy deposited in the scintillators in this event, summed over the same steps as the raw deposit
+	 */
+	G4double GetVisibleEnergyDeposit() const
+	{ return VisibleEnergyDeposit; }
 
 	/**
 	 *  Function to increment the number of optical photons that have been absorbed in a fibre.
@@ -443,12 +455,13 @@ public:
 	 *  Function to removed all saved data.
 	 */
 	void clean()
-	{ ParticleVector.clear(); AbsorbedInPhotonDetectorByName.clear(); PDPhotonName.clear(); PDPhotonTime.clear(); PDPhotonWavelength.clear(); }
+	{ VisibleEnergyDeposit = 0.; ParticleVector.clear(); AbsorbedInPhotonDetectorByName.clear(); PDPhotonName.clear(); PDPhotonTime.clear(); PDPhotonWavelength.clear(); }
 
 
 
 private:
 	G4int NumberOfPrimaryParticles;
+	G4double VisibleEnergyDeposit;
 	G4int ScintiPhoton;
 	G4int ScintiPhotonByPrimary;
 	G4int ScintiPhotonBySecondary;

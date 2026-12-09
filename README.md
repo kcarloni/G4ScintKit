@@ -194,7 +194,7 @@ long option accepts either `--flag value` or `--flag=value`:
 | Flag | Meaning |
 |---|---|
 | `--manifest <file>` | Geometry. Required; there is no default |
-| `--outdir <dir>` | Where output goes. Re-running against a partially-complete directory resumes from the next event |
+| `--outdir <dir>` | Where output goes. Re-running against a directory that already holds the requested events does nothing; one holding fewer is refused, so delete it to rerun |
 | `--nevents <N>` | Event count. `0` means interactive/visualizer |
 | `--injparticle <name>` | `mu-`, `e-`, `gamma`, … (default `mu-`) |
 | `--injenergy "<E unit>"` | e.g. `"3 GeV"` (default). Keep the quotes — the value contains a space |

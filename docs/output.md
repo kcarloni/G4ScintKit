@@ -10,9 +10,9 @@ README](https://github.com/kcarloni/G4ScintKit.jl#reading-output).
 outdir/
 ├── Data/
 │   ├── g4sim.h5              # the HDF5 output (one file per --filenamephrase)
-│   └── geometry.manifest     # the manifest this run used
+│   ├── geometry.manifest     # the manifest this run used
+│   └── inj.data              # per-event injection record (run.sh counts it to skip a finished outdir)
 ├── Input/                    # generated Run.init + GPS.mac (regenerated each run)
-├── ControlData/inj.data      # per-event injection record (used to resume a run)
 ├── log.txt                   # stdout/stderr of the g4scint run
 └── run_info.txt              # provenance: argv, G4ScintKit version, git SHAs,
                               #   manifest SHA256, host, date
@@ -44,7 +44,7 @@ counts, names or dimensionless.
 | Table | One row per | Columns |
 |---|---|---|
 | `input` | primary particle | `name`, `pid`, `init_pos_{x,y,z}_mm`, `init_kinetic_energy_MeV`, `init_dir_{x,y,z}` |
-| `particle_hits` | event | `edep_MeV`, split into `edep_primaries_MeV` and `edep_secondaries_MeV`; `first_hit_time_ns` |
+| `particle_hits` | event | `edep_MeV`, split into `edep_primaries_MeV` and `edep_secondaries_MeV`; `edep_visible_MeV`, the same deposit after Birks quenching (`edep_MeV` for a material without a Birks constant); `first_hit_time_ns` |
 | `optical_photons` | event | Cherenkov, scintillation and WLS photons created by the primary and by secondaries (`n_cerenkov_primary`, …); photons absorbed in fibres, SiPMs and scintillator (`n_absorbed_fibre`, …) |
 | `sipm_counts` | event and SiPM | `sipm_name`, `n_absorbed` |
 | `sipm_hits` | event and SiPM | `sipm_name`, `n_hits`, `first_hit_time_ns`, `q10_time_ns`, `q90_time_ns` |

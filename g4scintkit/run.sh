@@ -6,9 +6,9 @@
 # GPS macro under $OutputDirectory/Input/, then runs the g4scint binary.
 # Geometry is supplied via --manifest (required).
 #
-# This script is safe to re-run on a partially-completed --outdir: it counts
-# the events already present in ControlData/inj.data and reduces --nevents
-# accordingly.
+# Re-running on an --outdir that already holds the requested events does
+# nothing; re-running on one that holds fewer is refused (delete it to rerun),
+# because a second run there would lose its events (see the check below).
 #
 # Requires the env vars BUILDDIR (location of the g4scint binary) and GODDESS
 # (path to the goddess-package checkout) to be set — see bash_scripts/setup_paths.sh.
@@ -25,8 +25,8 @@ Usage: run.sh --outdir <dir> --manifest <file> [options...]
 
 Required:
   --outdir <dir>            Output directory (created if missing). Re-running
-                            against a partially-populated outdir resumes from
-                            the next event.
+                            against an outdir that already holds the requested
+                            events does nothing; one holding fewer is refused.
   --manifest <file>         Geometry manifest file (produced by G4ScintKit.jl
                             or hand-written).
 
@@ -220,22 +220,23 @@ GPS_Filename="inj.data"
 
 mkdir -p "$OutputDirectory"
 
-# Resumability: if a previous run already produced events, count them and
-# reduce NumberOfEvents so we top up to the requested total instead of
-# re-running from scratch.
-GPS_ControlFile="$OutputDirectory/ControlData/$GPS_Filename"
-if [ -f "$GPS_ControlFile" ]; then
-    CompletedEvents=$(grep -c '^EventID:' "$GPS_ControlFile" || true)
-    if [[ "$CompletedEvents" =~ ^[0-9]+$ ]]; then
-        RemainingEvents=$(( NumberOfEvents - CompletedEvents ))
-        if [ "$RemainingEvents" -le 0 ]; then
-            echo "Detected $CompletedEvents existing events in $GPS_ControlFile,"
+# Earlier output in this --outdir. A run writes its events to g4sim.h5 only
+# when it ends, and the HDF5 writer will not add a second run with the same run
+# ID to an existing file, so a partly filled --outdir cannot be topped up: a
+# second run there would spend its time and then lose its events. Skip an
+# --outdir that already holds the requested events, and refuse one that holds
+# fewer. (File names carry --filenamephrase, as RunSimulation.cc builds them.)
+GPS_DataFile="$OutputDirectory/Data/inj${FilenamePhrase}.data"
+H5_DataFile="$OutputDirectory/Data/g4sim${FilenamePhrase}.h5"
+if [ -f "$GPS_DataFile" ]; then
+    CompletedEvents=$(grep -c '^EventID:' "$GPS_DataFile" || true)
+    if [[ "$CompletedEvents" =~ ^[0-9]+$ ]] && [ "$CompletedEvents" -gt 0 ]; then
+        if [ "$CompletedEvents" -ge "$NumberOfEvents" ] && [ -f "$H5_DataFile" ]; then
+            echo "Detected $CompletedEvents existing events in $GPS_DataFile,"
             echo "which is >= requested $NumberOfEvents. Nothing to do."
             exit 0
         fi
-        echo "Detected $CompletedEvents existing events in $GPS_ControlFile."
-        echo "Reducing NumberOfEvents from $NumberOfEvents to $RemainingEvents."
-        NumberOfEvents="$RemainingEvents"
+        die "$OutputDirectory already holds output of an earlier run ($CompletedEvents events in $GPS_DataFile; requested $NumberOfEvents). It cannot be topped up: delete it, or choose another --outdir, to rerun."
     fi
 fi
 

@@ -32,6 +32,7 @@ void HDF5Writer::clearAll()
 
 	PH_EventId.clear();
 	PH_Edep.clear();
+	PH_EdepVis.clear();
 	PH_EdepPri.clear();
 	PH_EdepSec.clear();
 	PH_FirstHitTime.clear();
@@ -114,12 +115,14 @@ void HDF5Writer::addInputParticle(
 void HDF5Writer::addParticleHits(
 	int event_id,
 	double edep_MeV,
+	double edep_visible_MeV,
 	double edep_primaries_MeV,
 	double edep_secondaries_MeV,
 	double first_hit_time_ns)
 {
 	PH_EventId.push_back(event_id);
 	PH_Edep.push_back(edep_MeV);
+	PH_EdepVis.push_back(edep_visible_MeV);
 	PH_EdepPri.push_back(edep_primaries_MeV);
 	PH_EdepSec.push_back(edep_secondaries_MeV);
 	PH_FirstHitTime.push_back(first_hit_time_ns);
@@ -292,6 +295,7 @@ void HDF5Writer::writeDatasets()
 		H5::Group grp = createOrderedGroup(runGrp, "particle_hits");
 		writeIntDataset(grp, "g4event_id", PH_EventId);
 		writeDoubleDataset(grp, "edep_MeV", PH_Edep);
+		writeDoubleDataset(grp, "edep_visible_MeV", PH_EdepVis);
 		writeDoubleDataset(grp, "edep_primaries_MeV", PH_EdepPri);
 		writeDoubleDataset(grp, "edep_secondaries_MeV", PH_EdepSec);
 		writeDoubleDataset(grp, "first_hit_time_ns", PH_FirstHitTime);

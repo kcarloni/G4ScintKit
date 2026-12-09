@@ -287,6 +287,7 @@ void EventAction::processEventData(const G4Event* theEvent)
 	h5Writer->addParticleHits(
 		EventID,
 		edepPri + edepSec,
+		EventInformation->GetVisibleEnergyDeposit() / CLHEP::MeV,
 		edepPri,
 		edepSec,
 		firstHitTime / CLHEP::ns);

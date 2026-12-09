@@ -51,6 +51,7 @@ public:
 	void addParticleHits(
 		int event_id,
 		double edep_MeV,
+		double edep_visible_MeV,
 		double edep_primaries_MeV,
 		double edep_secondaries_MeV,
 		double first_hit_time_ns);
@@ -149,6 +150,7 @@ private:
 	// --- particle_hits accumulators (1 row per event) ---
 	std::vector<int>    PH_EventId;
 	std::vector<double> PH_Edep;
+	std::vector<double> PH_EdepVis;
 	std::vector<double> PH_EdepPri;
 	std::vector<double> PH_EdepSec;
 	std::vector<double> PH_FirstHitTime;

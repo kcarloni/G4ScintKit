@@ -11,7 +11,23 @@ attribute on every output file; `HDF5Writer.hh` lists what each one changed.
 
 ## Unreleased
 
+### Fixed
+
+- `run.sh` on an `--outdir` that already holds output. Its resume check read
+  `ControlData/inj.data`, which no longer exists (output moved to `Data/`), so
+  it never found the earlier events and ran them all again; the HDF5 writer
+  then skipped the new run, because its `g4run_0` group already existed, so
+  the run's events were lost. Topping up cannot work, since a second run would
+  repeat the run ID, so `run.sh` now does nothing for an `--outdir` that holds
+  the requested events and refuses one that holds fewer.
+
 ### Added
+
+- `particle_hits.edep_visible_MeV`: the scintillator deposit after Birks
+  quenching (Geant4's `G4EmSaturation`, with the material's Birks constant),
+  summed over the same steps as `edep_MeV`. Computed whether or not
+  scintillation is simulated. A new column that older readers can ignore, so
+  the format version stays 2.
 
 - `sipm_readout`: the slower fall a resistive load gives a SiPM's pulses,
   since the load must also recharge the SiPM's cell capacitance (keyword
